@@ -1,27 +1,15 @@
 ![SleekChat](https://raw.githubusercontent.com/LaurenCloud/SleekChat/main/artwork/SleekChat-banner.png)
 
-When a stranger greets you in a crowded tavern, it helps to know which character just spoke. **SleekChat** puts their race, class icon, and level beside their name in the **WoW Forever** chat window whenever the game knows those details. You can tell at a glance that the voice in the crowd belongs to a tauren druid and decide how your character would answer.
+## Features for WoW Forever
 
-## When someone whispers “room for one more?”
-
-If you’re putting together a dungeon run, the same details appear on incoming character whispers. See whether the player is in the level range for your run, then click **Reply** to ask about the role you still need. Click the chat bubbles on your minimap to choose which details you want to see on each character.
-
-## Uncheck a channel and stay in it
-
-Uncheck **Guild** above chat when you zone into a dungeon and want to follow party calls. If **General** turns toxic, uncheck that instead. Your whispers still come through.
-
-You stay joined, and messages from hidden channels keep arriving. After the last boss, check **Guild** again. The guild messages still in WoW’s chat history reappear in order, including the ones that came in during the run. No `/leave`, no channel number to remember, and no need to rejoin. Each character remembers its own checkboxes.
-
-## Find an emote in the middle of a scene
-
-Target the innkeeper, open **Emotes** at the right end of the chat bar, and type *bow*. Click the result to perform it. If you’re still deciding how to react, browse **Social**, **Reactions**, **Actions**, or **Voice**. The menu recognizes slash commands and aliases, and the line you were writing stays in your draft.
-
-## Around the chat window
-
-- **Change where a draft goes.** Typed “Anyone need [Peacebloom]?” in Say? Click **Party** or **Guild** before you press Enter. Your text, item link, and cursor stay in place. **General** targets your current zone, and **Reply** picks up your latest character or Battle.net whisper.
-- **Come back to a thought.** Click **×** beside the editor to put your keyboard back in the game. The unsent draft keeps its destination.
-- **Check the combat log.** Click **Combat Log** above chat to open the docked log with its usual filters. The back arrow takes you back to the conversation.
+- **Character details for RP.** See a player’s race, level, and class icon beside their name when available.
+- **Dungeon whispers.** Check a potential party member’s level and class right in their whisper.
+- **Channel checkboxes.** Hide Guild during a dungeon or General when it gets toxic. Whispers still come through.
+- **Stay joined.** Hidden channels keep receiving messages. Check a channel again to see everything still in WoW’s chat history, in order. No `/leave` or rejoining.
+- **Emote menu.** Browse by category or search by name, command, or alias. Click an emote to perform it on your target.
+- **Draft destinations.** Switch between Say, Party, Guild, General, and Reply while keeping your text, item links, and cursor in place.
+- **Per-character settings.** Choose which sender details to show from the minimap button. Each character remembers its channel filters.
 
 ## Manual installation
 
-Download the repository ZIP from **Code → Download ZIP** on GitHub. Inside the extracted archive, copy the inner `SleekChat` folder into `World of Warcraft/_forever_/Interface/AddOns/`. The installed file should be `AddOns/SleekChat/SleekChat.toc`. Restart WoW and enable **SleekChat** in the AddOns list.
+Download the repository ZIP, copy the inner `SleekChat` folder into `World of Warcraft/_forever_/Interface/AddOns/`, and restart WoW.
