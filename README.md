@@ -1,31 +1,26 @@
 ![SleekChat](https://raw.githubusercontent.com/LaurenCloud/SleekChat/main/artwork/SleekChat-banner.png)
 
-SleekChat adds two rows of controls to the chat window in **WoW Forever**. The checkboxes above your messages choose what you see. The buttons below your draft choose where it goes when you press Enter.
+When a stranger greets you in a crowded tavern, it helps to know which character just spoke. **SleekChat** puts their race, class icon, and level beside their name in the **WoW Forever** chat window whenever the game knows those details. You can tell at a glance that the voice in the crowd belongs to a tauren druid and decide how your character would answer.
 
-## Quiet a busy channel
+## When someone whispers “room for one more?”
 
-Uncheck **LookingForGroup** while you’re reading a guild conversation. You stay in the channel and messages keep arriving. Check it again and the lines WoW still has in chat history reappear in their original order, including the ones that arrived while it was hidden. If you’ve scrolled up, SleekChat keeps your place as long as the line you’re reading is still visible.
+If you’re putting together a dungeon run, the same details appear on incoming character whispers. See whether the player is in the level range for your run, then click **Reply** to ask about the role you still need. Click the chat bubbles on your minimap to choose which details you want to see on each character.
 
-The checkboxes follow the zone channels you’ve joined. Guild members also get a **Guild** checkbox. Each character remembers which channels you’ve hidden.
+## Uncheck a channel and stay in it
 
-## Switch destinations mid-sentence
+Uncheck **Guild** above chat when you zone into a dungeon and want to follow party calls. If **General** turns toxic, uncheck that instead. Your whispers still come through.
 
-Already typed “Anyone need [Peacebloom]?” in Say? Click **Guild** and press Enter. Switching destinations keeps your text, item links, and cursor in place. The underline shows where the draft is headed.
+You stay joined, and messages from hidden channels keep arriving. After the last boss, check **Guild** again. The guild messages still in WoW’s chat history reappear in order, including the ones that came in during the run. No `/leave`, no channel number to remember, and no need to rejoin. Each character remembers its own checkboxes.
 
-- **Say** speaks to nearby players. **General** uses the General channel for your current zone.
-- **Party** appears when you’re grouped and uses instance chat when you’re in an instance group without a home party. **Guild** appears when you’re in a guild.
-- **Reply** picks up your most recent character or Battle.net whisper.
-- **×** lets you stop typing and get back to the game. Your unsent draft and its destination stay in the editor.
+## Find an emote in the middle of a scene
 
-## See who’s talking
+Target the innkeeper, open **Emotes** at the right end of the chat bar, and type *bow*. Click the result to perform it. If you’re still deciding how to react, browse **Social**, **Reactions**, **Actions**, or **Voice**. The menu recognizes slash commands and aliases, and the line you were writing stays in your draft.
 
-SleekChat can show a player’s **level**, **race**, and **class icon** beside their clickable name when WoW supplies those details. Click the brass-and-turquoise chat bubbles on your minimap, or open **Settings → AddOns → SleekChat**, to toggle each detail independently. Changes apply to new messages and are saved per character. Drag the minimap button around the rim to move it.
+## Around the chat window
 
-## Emotes and the combat log
-
-Click **Emotes** at the right end of the chat bar. Browse **Social**, **Reactions**, **Actions**, or **Voice**, or search **All** by name, slash command, or alias. Click a result to perform it on your current target. Your chat draft stays put.
-
-Click **Combat Log** above chat to see the docked log and its usual filters. The back arrow returns you to General. If you undock the combat log, it works as a separate window.
+- **Change where a draft goes.** Typed “Anyone need [Peacebloom]?” in Say? Click **Party** or **Guild** before you press Enter. Your text, item link, and cursor stay in place. **General** targets your current zone, and **Reply** picks up your latest character or Battle.net whisper.
+- **Come back to a thought.** Click **×** beside the editor to put your keyboard back in the game. The unsent draft keeps its destination.
+- **Check the combat log.** Click **Combat Log** above chat to open the docked log with its usual filters. The back arrow takes you back to the conversation.
 
 ## Manual installation
 
