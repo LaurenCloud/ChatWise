@@ -1,0 +1,568 @@
+local _, sleekChat = ...
+SleekChatMuteMapSeek = true
+local chat = ChatFrame1
+local editBox = chat.editBox
+local padding, gap, rowHeight = 5, 3, 18
+local checkboxSize, channelSidePadding, columnGap = 13, 3, 2
+local channelVerticalPadding, channelRowGap, channelRowHeight = 4, 2, 17
+local channelLabelInset = checkboxSize + 2
+local checks, footerButtons = {}, {}
+local nativeBackground = chat.Background
+local refreshQueued = false
+
+local function Panel(name, owner)
+    local panel = CreateFrame("Frame", name, owner)
+    panel:SetHeight(rowHeight)
+    panel.background = panel:CreateTexture(nil, "BACKGROUND")
+    panel.background:SetAllPoints()
+    panel.background:SetTexture(owner.Background:GetTexture())
+    return panel
+end
+
+local incoming = Panel("SleekChatIncoming", chat)
+incoming:SetPoint("BOTTOMLEFT", nativeBackground, "TOPLEFT")
+incoming:SetPoint("BOTTOMRIGHT", nativeBackground, "TOPRIGHT")
+incoming.separator = incoming:CreateTexture(nil, "BORDER")
+incoming.separator:SetColorTexture(0.88, 0.82, 0.71, 0.20)
+incoming.separator:SetHeight(1)
+incoming.separator:SetPoint("BOTTOMLEFT", incoming, "BOTTOMLEFT", channelSidePadding, 0)
+incoming.separator:SetPoint("BOTTOMRIGHT", incoming, "BOTTOMRIGHT", -channelSidePadding, 0)
+local outgoing = Panel("SleekChatOutgoing", chat)
+-- The native editor has transparent padding below its visible input border.
+outgoing:SetPoint("TOPLEFT", editBox, "BOTTOMLEFT", 3, 3)
+
+-- Classic chat hides the entire edit box. Anchor the idle label to it, but
+-- parent the label to the footer so it remains visible in either chat style.
+local idleDestinationAlpha = 0.40
+local idleDestination = outgoing:CreateFontString("SleekChatIdleDestination", "OVERLAY", "ChatFontNormal")
+idleDestination:SetPoint("LEFT", editBox, "LEFT", 15, 0)
+idleDestination:SetPoint("RIGHT", editBox, "CENTER", 0, 0)
+idleDestination:SetJustifyH("LEFT")
+idleDestination:SetWordWrap(false)
+idleDestination:SetAlpha(idleDestinationAlpha)
+
+local function UpdateIdleDestination()
+    local header = editBox.header
+    local focused = editBox:HasFocus()
+    local nativeHeaderVisible = editBox:IsShown() and header:IsShown()
+    local headerAlpha = nativeHeaderVisible and not focused and idleDestinationAlpha or 1
+    header:SetAlpha(headerAlpha)
+    editBox.headerSuffix:SetAlpha(headerAlpha)
+    idleDestination:Hide()
+    if focused or nativeHeaderVisible then return end
+    if editBox:IsShown() then
+        if editBox.NewcomerHint:IsShown() then return end
+        local promptText = editBox.prompt:IsShown() and editBox.prompt:GetText()
+        if issecretvalue(promptText) or (promptText and promptText ~= "") then return end
+    end
+
+    local text = header:GetText()
+    if issecretvalue(text) then return end
+    -- Classic can switch back to Say and hide before refreshing its header.
+    local chatType = editBox:GetChatType()
+    if not issecretvalue(chatType) and chatType == "SAY" then
+        text = CHAT_SAY_SEND
+        local color = ChatTypeInfo.SAY
+        idleDestination:SetTextColor(color.r, color.g, color.b)
+    else
+        idleDestination:SetTextColor(header:GetTextColor())
+    end
+    if not text or text == "" then return end
+    idleDestination:SetText(text)
+    idleDestination:Show()
+end
+editBox:HookScript("OnShow", UpdateIdleDestination)
+editBox:HookScript("OnHide", UpdateIdleDestination)
+
+local releaseFocus = CreateFrame("Button", "SleekChatReleaseFocus", editBox, "BackdropTemplate")
+releaseFocus:SetSize(24, 22)
+releaseFocus:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
+releaseFocus:SetBackdropColor(0.15, 0.12, 0.08, 0.95)
+releaseFocus:SetBackdropBorderColor(0.94, 0.77, 0.43, 0.8)
+releaseFocus:RegisterForClicks("LeftButtonDown")
+local cross = releaseFocus:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+cross:SetPoint("CENTER")
+cross:SetText("×")
+cross:SetTextColor(1, 0.92, 0.72)
+releaseFocus:SetScript("OnEnter", function() releaseFocus:SetBackdropColor(0.38, 0.27, 0.12, 1) end)
+releaseFocus:SetScript("OnLeave", function() releaseFocus:SetBackdropColor(0.15, 0.12, 0.08, 0.95) end)
+local function RememberDraftDestination()
+    local destination = editBox:GetChatType()
+    if not issecretvalue(destination) and destination then editBox:SetStickyType(destination) end
+end
+releaseFocus:SetScript("OnClick", function()
+    RememberDraftDestination()
+    editBox:ClearFocus()
+end)
+
+local languageButton = _G[editBox:GetName() .. "Language"]
+local function UpdateFocusControl()
+    local focused = editBox:HasFocus()
+    local neighbor = languageButton:IsShown() and languageButton or editBox
+    -- The native right anchor is eight units beyond the scrollbar. The language
+    -- button, when present, overlaps the editor by eight units at its left edge.
+    local reservedWidth = 0
+    if focused then
+        reservedWidth = releaseFocus:GetWidth() + gap + padding
+        if languageButton:IsShown() then reservedWidth = reservedWidth + languageButton:GetWidth() - 8 end
+    end
+    editBox:SetPoint("RIGHT", chat.ScrollBar, "RIGHT", 8 - reservedWidth, 0)
+    releaseFocus:SetPoint("LEFT", neighbor, "RIGHT", gap, 0)
+    releaseFocus:SetShown(focused)
+    UpdateIdleDestination()
+end
+editBox:HookScript("OnEditFocusGained", UpdateFocusControl)
+editBox:HookScript("OnEditFocusLost", UpdateFocusControl)
+languageButton:HookScript("OnShow", UpdateFocusControl)
+languageButton:HookScript("OnHide", UpdateFocusControl)
+UpdateFocusControl()
+
+local function Outline(name, owner, top, bottom)
+    local outline = CreateFrame("Frame", name, owner, "BackdropTemplate")
+    outline:SetPoint("TOPLEFT", top, "TOPLEFT", -1, 1)
+    outline:SetPoint("BOTTOMRIGHT", bottom, "BOTTOMRIGHT", 1, -1)
+    outline:SetBackdrop({edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
+    outline:SetBackdropBorderColor(0.88, 0.82, 0.71, 0.22)
+    return outline
+end
+Outline("SleekChatOutline", chat, incoming, outgoing)
+
+local combatLog = ChatFrame2
+local combatOutline = Outline("SleekChatCombatOutline", combatLog, combatLog.Background, combatLog.Background)
+
+local function UseCheckboxFont(label)
+    local font, size, flags = label:GetFont()
+    label:SetFont(font, math.max(7, math.min(8, size - 3)), flags)
+end
+
+local function ViewButton(name, parent, targetTab)
+    local button = CreateFrame("Button", name, parent)
+    local highlight = button:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints()
+    highlight:SetColorTexture(1, 1, 1, 0.08)
+    button:SetScript("OnClick", function() FCF_Tab_OnClick(targetTab, "LeftButton") end)
+    return button
+end
+local openCombatLog = ViewButton("SleekChatOpenCombatLog", incoming, ChatFrame2Tab)
+openCombatLog.label = openCombatLog:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+UseCheckboxFont(openCombatLog.label)
+openCombatLog.label:SetPoint("LEFT")
+openCombatLog.label:SetText("Combat Log")
+openCombatLog.label:SetTextColor(1, 1, 1)
+
+local backToChat = ViewButton("SleekChatBackToChat", combatLog, ChatFrame1Tab)
+backToChat:SetPoint("BOTTOMLEFT", combatLog, "TOPLEFT", 0, 3)
+backToChat:SetSize(22, 24)
+local backArrow = backToChat:CreateTexture(nil, "ARTWORK")
+backArrow:SetPoint("CENTER")
+backArrow:SetSize(13, 13)
+backArrow:SetAtlas("common-icon-backarrow")
+
+local function MatchBackground(panel, background)
+    local function MatchColor() panel.background:SetVertexColor(background:GetVertexColor()) end
+    local function MatchAlpha() panel.background:SetAlpha(background:GetAlpha()) end
+    MatchColor()
+    MatchAlpha()
+    hooksecurefunc(background, "SetVertexColor", MatchColor)
+    hooksecurefunc(background, "SetAlpha", MatchAlpha)
+end
+
+local function JoinedZoneChannels(...)
+    local channels = {}
+    for index = 1, select("#", ...), 3 do
+        local number, name, disabled = select(index, ...)
+        local info = C_ChatInfo.GetChannelInfoFromIdentifier(name)
+        if not disabled and info and info.channelType == Enum.PermanentChatChannelType.Zone then
+            local _, displayName = GetChannelName(number)
+            channels[#channels + 1] = { name = name, label = displayName or info.name, zoneID = info.zoneChannelID }
+        end
+    end
+    return channels
+end
+
+local function NewCheck(label, filterKey)
+    local check = CreateFrame("CheckButton", nil, incoming)
+    check.filterKey = filterKey
+    check:SetAlpha(0.86)
+    local mark = check:CreateTexture(nil, "ARTWORK")
+    mark:SetSize(checkboxSize, checkboxSize)
+    mark:SetPoint("LEFT")
+    mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+    local tick = check:CreateTexture(nil, "OVERLAY")
+    tick:SetAllPoints(mark)
+    tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    check:SetCheckedTexture(tick)
+    check.label = check:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    UseCheckboxFont(check.label)
+    check.label:SetWordWrap(true)
+    check.label:SetNonSpaceWrap(true)
+    check.label:SetPoint("LEFT", mark, "RIGHT", 1, 0)
+    check.label:SetJustifyH("LEFT")
+    if label then check.label:SetText(label) end
+    check:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    check:SetScript("OnClick", function(self)
+        local channel = self.channel
+        if channel then
+            local info = C_ChatInfo.GetChannelInfoFromIdentifier(channel.name)
+            if not info or info.channelType ~= Enum.PermanentChatChannelType.Zone or info.zoneChannelID ~= channel.zoneID then
+                self:SetChecked(not SleekChatHiddenChannels[self.filterKey])
+                return
+            end
+        end
+        sleekChat.SetChannelHidden(self.filterKey, not self:GetChecked())
+    end)
+    return check
+end
+
+local guildCheck = NewCheck("Guild", "GUILD")
+local function MatchChatColor(label, color)
+    label:SetTextColor(color.r, color.g, color.b)
+end
+
+local function PlaceCheck(check, column, cellWidth, top)
+    check.label:SetWidth(math.max(1, cellWidth - channelLabelInset))
+    local height = math.max(channelRowHeight, math.ceil(check.label:GetStringHeight()) + 4)
+    check:SetSize(cellWidth, height)
+    check:ClearAllPoints()
+    check:SetPoint("TOPLEFT", incoming, "TOPLEFT", channelSidePadding + column * (cellWidth + columnGap), -top)
+    check:Show()
+    return height
+end
+
+local function LayoutChecks(width)
+    local channels = JoinedZoneChannels(GetChannelList())
+    local widest = 1
+    for index, channel in ipairs(channels) do
+        local check = checks[index] or NewCheck()
+        checks[index] = check
+        check.channel = channel
+        check.filterKey = channel.zoneID
+        check.label:SetWidth(0)
+        check.label:SetText(channel.label)
+        widest = math.max(widest, math.ceil(check.label:GetStringWidth()) + channelLabelInset)
+        check:SetChecked(sleekChat.TrackJoinedChannel(channel))
+    end
+    for index = #channels + 1, #checks do checks[index]:Hide() end
+    local available = math.max(1, width - 2 * channelSidePadding)
+    -- Let long localized names wrap once a column has 112 UI units to work with.
+    local preferredWidth = math.min(widest, 112)
+    local columns = math.max(1, math.min(3, math.floor((available + columnGap) / (preferredWidth + columnGap))))
+    local cellWidth = (available - (columns - 1) * columnGap) / columns
+    local top, lineHeight = channelVerticalPadding, channelRowHeight
+    for index = 1, #channels do
+        local column = (index - 1) % columns
+        lineHeight = math.max(lineHeight, PlaceCheck(checks[index], column, cellWidth, top))
+        if column == columns - 1 or index == #channels then
+            top = top + lineHeight + channelRowGap
+            lineHeight = channelRowHeight
+        end
+    end
+    local inGuild = IsInGuild()
+    local rowCellWidth = cellWidth
+    if columns == 1 and inGuild and openCombatLog:IsShown() then rowCellWidth = (available - columnGap) / 2 end
+    lineHeight = 0
+    if inGuild then
+        guildCheck:SetChecked(not SleekChatHiddenChannels.GUILD)
+        MatchChatColor(guildCheck.label, ChatTypeInfo.GUILD)
+        lineHeight = PlaceCheck(guildCheck, 0, rowCellWidth, top)
+    else
+        guildCheck:Hide()
+    end
+    if openCombatLog:IsShown() then
+        local left = channelSidePadding + (inGuild and rowCellWidth + columnGap or 0)
+        lineHeight = math.max(lineHeight, channelRowHeight)
+        openCombatLog:SetPoint("TOPLEFT", incoming, "TOPLEFT", left, -top)
+        openCombatLog:SetSize(rowCellWidth, lineHeight)
+    elseif lineHeight == 0 and #channels > 0 then
+        top = top - channelRowGap
+    end
+    incoming:SetHeight(top + lineHeight + channelVerticalPadding)
+end
+
+local function PartyType()
+    if IsInGroup(LE_PARTY_CATEGORY_HOME) then return "PARTY" end
+    if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+end
+
+local function ReplyTarget()
+    local target, chatType = ChatFrameUtil.GetLastTellTarget()
+    if not issecretvalue(target) and not issecretvalue(chatType) and target and (chatType == "WHISPER" or chatType == "BN_WHISPER") then
+        return target, chatType
+    end
+end
+
+local function SelectDestination(tab)
+    local chatType = tab.destination
+    local target
+    if chatType == "CHANNEL" then
+        target = C_ChatInfo.GetGeneralChannelLocalID()
+        if not target or target <= 0 then return end
+    elseif chatType == "REPLY" then
+        target, chatType = ReplyTarget()
+        if not target then return end
+    elseif chatType == "PARTY" then
+        chatType = PartyType()
+        if not chatType then return end
+    elseif chatType == "GUILD" and not IsInGuild() then
+        return
+    end
+    -- Activation can reset the chat type on show. Set the destination afterwards.
+    -- Leave the native text buffer, including links and the cursor, in place.
+    ChatFrameUtil.ActivateChat(editBox)
+    if chatType == "CHANNEL" then
+        editBox:SetChannelTarget(target)
+    elseif target then
+        editBox:SetTellTarget(target)
+    end
+    editBox:SetChatType(chatType)
+    editBox:UpdateHeader()
+end
+
+local function NewFooterButton(label, destination)
+    local tab = CreateFrame("Button", nil, outgoing)
+    tab.destination = destination
+    local text = tab:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    tab.label = text
+    text:SetPoint("CENTER", tab, "CENTER", 0, 1)
+    tab:SetFontString(text)
+    if destination == "PARTY" then
+        tab:SetNormalFontObject("GameFontHighlightSmall")
+        tab:SetHighlightFontObject("GameFontNormalSmall")
+        tab:SetDisabledFontObject("GameFontDisableSmall")
+    else
+        local highlight = tab:CreateTexture(nil, "HIGHLIGHT")
+        highlight:SetAllPoints()
+        highlight:SetColorTexture(1, 1, 1, 0.08)
+    end
+    tab:SetText(label)
+    tab:SetSize(math.ceil(text:GetStringWidth()) + 18, rowHeight)
+    footerButtons[#footerButtons + 1] = tab
+    if not destination then return tab end
+    tab.underline = tab:CreateTexture(nil, "ARTWORK")
+    tab.underline:SetColorTexture(0.94, 0.77, 0.43, 0.86)
+    tab.underline:SetHeight(1)
+    tab.underline:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 5, 1)
+    tab.underline:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -5, 1)
+    tab.underline:Hide()
+    tab:SetScript("OnClick", SelectDestination)
+    return tab
+end
+
+local say = NewFooterButton("Say", "SAY")
+local party = NewFooterButton("Party", "PARTY")
+local guild = NewFooterButton("Guild", "GUILD")
+local general = NewFooterButton("General", "CHANNEL")
+local reply = NewFooterButton("Reply", "REPLY")
+local emotes = NewFooterButton("Emotes")
+emotes:SetScript("OnClick", function(self)
+    if editBox:HasFocus() then RememberDraftDestination() end
+    sleekChat.ToggleEmoteMenu(self)
+end)
+
+local function ActiveDestination()
+    local chatType = editBox:GetChatType()
+    if issecretvalue(chatType) or not chatType then return end
+    if chatType == "CHANNEL" then
+        local target = editBox:GetAttribute("channelTarget")
+        if issecretvalue(target) or not target then return end
+        local number = GetChannelName(target)
+        if not issecretvalue(number) and number and number > 0 and number == C_ChatInfo.GetGeneralChannelLocalID() then return "CHANNEL" end
+    elseif chatType == "WHISPER" or chatType == "BN_WHISPER" then
+        local recipient = editBox:GetTellTarget()
+        local latest, latestType = ReplyTarget()
+        if latest and not issecretvalue(recipient) and recipient == latest and chatType == latestType then return "REPLY" end
+    elseif chatType == PartyType() then
+        return "PARTY"
+    else
+        return chatType
+    end
+end
+
+local function UpdateTabSelection()
+    local destination = ActiveDestination()
+    for _, tab in ipairs(footerButtons) do
+        if tab.underline then tab.underline:SetShown(tab.destination == destination) end
+    end
+end
+
+local function LayoutTabs(width)
+    party:SetShown(PartyType() ~= nil)
+    guild:SetShown(IsInGuild())
+    local generalNumber = C_ChatInfo.GetGeneralChannelLocalID()
+    general:SetShown(generalNumber ~= nil and generalNumber > 0)
+    local recipient, whisperType = ReplyTarget()
+    reply:SetEnabled(recipient ~= nil)
+    reply.label:SetAlpha(recipient and 1 or 0.45)
+    MatchChatColor(say.label, ChatTypeInfo.SAY)
+    MatchChatColor(guild.label, ChatTypeInfo.GUILD)
+    MatchChatColor(reply.label, ChatTypeInfo[whisperType or "WHISPER"])
+    if general:IsShown() then
+        MatchChatColor(general.label, ChatTypeInfo["CHANNEL" .. generalNumber] or ChatTypeInfo.CHANNEL)
+    end
+    local left, top = padding, 0
+    for _, tab in ipairs(footerButtons) do
+        if tab:IsShown() then
+            if left > padding and left + tab:GetWidth() + padding > width then
+                left = padding
+                top = top + rowHeight + gap
+            end
+            tab:ClearAllPoints()
+            if tab == emotes then
+                tab:SetPoint("TOPRIGHT", outgoing, "TOPRIGHT", -padding, -top)
+            else
+                tab:SetPoint("TOPLEFT", outgoing, "TOPLEFT", left, -top)
+            end
+            left = left + tab:GetWidth() + gap
+        end
+    end
+    outgoing:SetSize(width, top + rowHeight + 1)
+    UpdateTabSelection()
+end
+
+local function Refresh()
+    refreshQueued = false
+    local width = nativeBackground:GetWidth()
+    LayoutChecks(width)
+    LayoutTabs(width)
+end
+
+local function QueueRefresh()
+    if not refreshQueued then
+        refreshQueued = true
+        C_Timer.After(0, Refresh)
+    end
+end
+
+local observedTabs = {}
+local function UsesSleekChatTabs()
+    local selected = FCFDock_GetSelectedWindow(GENERAL_CHAT_DOCK)
+    return selected == chat or (selected == combatLog and combatLog.isDocked)
+end
+
+local combatEditor = combatLog.editBox
+local editorSuppressed = false
+local previousDisableActivate
+combatEditor:HookScript("OnShow", function(self)
+    if editorSuppressed then self:Hide() end
+end)
+
+local function SetCombatEditorSuppressed(suppressed)
+    if editorSuppressed == suppressed then return end
+    editorSuppressed = suppressed
+    if suppressed then
+        previousDisableActivate = combatEditor.disableActivate
+        combatEditor.disableActivate = true
+        combatEditor:Hide()
+    else
+        combatEditor.disableActivate = previousDisableActivate
+    end
+end
+
+local nativeFilterLayout
+local function LayoutCombatFilters(docked)
+    local filters = combatLog.CombatLogQuickButtonFrame
+    if not filters or docked == (nativeFilterLayout ~= nil) then return end
+    local progress = CombatLogQuickButtonFrame_CustomProgressBar
+    local background = CombatLogQuickButtonFrame_CustomTexture
+    if docked then
+        nativeFilterLayout = {parent = filters:GetParent(), scale = filters:GetScale(), anchors = {},
+            progressAlpha = progress:GetAlpha(), backgroundAlpha = background:GetAlpha()}
+        for index = 1, filters:GetNumPoints() do
+            nativeFilterLayout.anchors[index] = {filters:GetPoint(index)}
+        end
+        progress:SetAlpha(0)
+        background:SetAlpha(0)
+        filters:SetParent(combatLog)
+        local scale = 0.75
+        local height = filters:GetHeight()
+        backToChat:SetHeight(height)
+        -- WoW reserves the unscaled row height above the messages. Center the
+        -- scaled native tabs and overflow control in that row alongside the arrow.
+        local bottom = (3 + height * (1 - scale) / 2) / scale
+        local scrollbarWidth = combatLog.ScrollBar and combatLog.ScrollBar:GetWidth() or 0
+        filters:ClearAllPoints()
+        filters:SetScale(scale)
+        filters:SetPoint("BOTTOMLEFT", combatLog, "TOPLEFT", (backToChat:GetWidth() + gap) / scale, bottom)
+        filters:SetPoint("BOTTOMRIGHT", combatLog, "TOPRIGHT", scrollbarWidth / scale, bottom)
+    else
+        filters:SetParent(nativeFilterLayout.parent)
+        filters:ClearAllPoints()
+        filters:SetScale(nativeFilterLayout.scale)
+        for _, anchor in ipairs(nativeFilterLayout.anchors) do filters:SetPoint(unpack(anchor)) end
+        progress:SetAlpha(nativeFilterLayout.progressAlpha)
+        background:SetAlpha(nativeFilterLayout.backgroundAlpha)
+        nativeFilterLayout = nil
+    end
+end
+
+local function FitCombatLogToChat()
+    local _, topAnchor, _, topX, topY = combatLog:GetPointByName("TOPLEFT")
+    local _, bottomAnchor, _, bottomX, bottomY = combatLog:GetPointByName("BOTTOMRIGHT")
+    local filters = combatLog.CombatLogQuickButtonFrame
+    if combatLog.isDocked and filters then
+        local _, _, _, leftInset = combatLog.Background:GetPointByName("TOPLEFT")
+        local _, _, _, rightInset, bottomInset = combatLog.Background:GetPointByName("BOTTOMRIGHT")
+        -- Forever reapplies this top offset after dock updates. Its three-unit
+        -- background padding puts the log just above the channel header.
+        local filterHeight = filters:GetHeight()
+        if topAnchor ~= incoming or topX ~= -leftInset or topY ~= -filterHeight then
+            combatLog:SetPoint("TOPLEFT", incoming, "TOPLEFT", -leftInset, -filterHeight)
+        end
+        if bottomAnchor ~= outgoing or bottomX ~= -rightInset or bottomY ~= -bottomInset then
+            combatLog:SetPoint("BOTTOMRIGHT", outgoing, "BOTTOMRIGHT", -rightInset, -bottomInset)
+        end
+    else
+        -- Release only anchors that still belong to SleekChat when a window floats.
+        if topAnchor == incoming then combatLog:SetPoint("TOPLEFT", chat, "TOPLEFT", 0, 0) end
+        if bottomAnchor == outgoing then combatLog:SetPoint("BOTTOMRIGHT", chat, "BOTTOMRIGHT", 0, 0) end
+    end
+end
+
+local function HideTabStrip()
+    -- Keep the dock manager running. It handles native frame sizing and selection.
+    local docked = not not combatLog.isDocked
+    if openCombatLog:IsShown() ~= docked then QueueRefresh() end
+    openCombatLog:SetShown(docked)
+    backToChat:SetShown(docked)
+    combatOutline:SetShown(docked)
+    SetCombatEditorSuppressed(docked)
+    LayoutCombatFilters(docked)
+    FitCombatLogToChat()
+    for _, frame in ipairs(GENERAL_CHAT_DOCK.DOCKED_CHAT_FRAMES) do
+        local tab = _G[frame:GetName() .. "Tab"]
+        if not observedTabs[tab] then
+            tab:HookScript("OnShow", function(self)
+                if frame.isDocked and UsesSleekChatTabs() then self:Hide() end
+            end)
+            observedTabs[tab] = true
+        end
+        if UsesSleekChatTabs() then tab:Hide() end
+    end
+    if UsesSleekChatTabs() then GENERAL_CHAT_DOCK.overflowButton:Hide() end
+end
+
+local events = CreateFrame("Frame")
+events:RegisterEvent("PLAYER_LOGIN")
+events:SetScript("OnEvent", function(self, event)
+    if event == "PLAYER_LOGIN" then
+        local category = sleekChat.InitializeSenderSettings()
+        sleekChat.CreateMinimapButton(category)
+        sleekChat.InitializeHistory()
+        MatchBackground(incoming, nativeBackground)
+        MatchBackground(outgoing, nativeBackground)
+        hooksecurefunc(editBox, "UpdateHeader", UpdateTabSelection)
+        hooksecurefunc(editBox, "UpdateHeader", UpdateIdleDestination)
+        hooksecurefunc(editBox, "UpdateNewcomerEditBoxHint", UpdateIdleDestination)
+        UpdateIdleDestination()
+        HideTabStrip()
+        hooksecurefunc("FCFDock_UpdateTabs", HideTabStrip)
+        hooksecurefunc("FCFDock_ForceReanchoring", FitCombatLogToChat)
+        chat:HookScript("OnSizeChanged", QueueRefresh)
+        hooksecurefunc(ChatFrameUtil, "SetLastTellTarget", QueueRefresh)
+        for _, name in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "CHANNEL_UI_UPDATE", "CHAT_MSG_CHANNEL_NOTICE",
+            "UPDATE_CHAT_WINDOWS", "UPDATE_FLOATING_CHAT_WINDOWS", "UPDATE_CHAT_COLOR", "GROUP_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "UI_SCALE_CHANGED" }) do
+            self:RegisterEvent(name)
+        end
+    end
+    QueueRefresh()
+end)

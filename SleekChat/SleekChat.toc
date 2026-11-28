@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: SleekChat
+## Notes: Channel visibility, draft destinations and player identities for the native chat window.
+## Version: 1.8.0
+## SavedVariablesPerCharacter: SleekChatHiddenChannels, SleekChatSenderSettings, SleekChatMinimapAngle
+## Author: Lauren
+## Category: Chat
+## IconTexture: Interface\AddOns\SleekChat\Icon.tga
+## X-License: MIT
+
+Minimap.lua
+Sender.lua
+History.lua
+Emotes.lua
+SleekChat.lua
