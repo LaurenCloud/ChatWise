@@ -1,11 +1,10 @@
 # Chatwise
 
-Hide a channel without leaving it. Bring it back when you want to catch up, or switch where you’re sending a message without losing your draft.
+Chatwise shows each player’s level, race, and class icon beside their name in WoW Forever chat whenever those details are available. When someone whispers about a dungeon spot, you can see their level and class right in the conversation.
 
 ## Features for WoW Forever
 
-- **Character details for RP.** See a player’s race, level, and class icon beside their name when available.
-- **Dungeon whispers.** Check a potential party member’s level and class right in their whisper.
+- **Customize player labels.** Use the minimap button to choose which details appear on new messages. Each character remembers your choices.
 - **Channel checkboxes.** Hide Guild during a dungeon or General when it gets toxic. Whispers still come through.
 
   ![Chatwise chat window with General, LocalDefense, and OOC checked and Guild unchecked](https://raw.githubusercontent.com/LaurenCloud/SleekChat/2fe3343d0233898dda193c41ada61dd2eb4b7be2/artwork/SleekChat-chat-window.png)
@@ -16,7 +15,7 @@ Hide a channel without leaving it. Bring it back when you want to catch up, or s
   ![Chatwise emote menu showing the search box, categories, and a page of slash commands](https://raw.githubusercontent.com/LaurenCloud/SleekChat/2fe3343d0233898dda193c41ada61dd2eb4b7be2/artwork/SleekChat-emote-menu.png)
 
 - **Draft destinations.** Switch between Say, Party, Guild, Raid, General, and Reply while keeping your text, item links, and cursor in place. The Raid button and checkbox appear when you join a raid.
-- **Per-character settings.** Choose which sender details to show from the minimap button. Each character remembers its channel filters.
+- **Per-character filters.** Each character remembers which channels you’ve hidden.
 
 ## Manual installation
 
