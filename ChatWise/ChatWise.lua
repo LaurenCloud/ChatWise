@@ -1,5 +1,5 @@
-local _, sleekChat = ...
-SleekChatMuteMapSeek = true
+local _, chatWise = ...
+ChatWiseMuteMapSeek = true
 local chat = ChatFrame1
 local editBox = chat.editBox
 local padding, gap, rowHeight = 5, 3, 18
@@ -10,6 +10,15 @@ local checks, footerButtons = {}, {}
 local nativeBackground = chat.Background
 local refreshQueued = false
 
+if chat:IsMouseWheelEnabled() then
+    chat:SetScript("OnMouseWheel", function(frame, delta)
+        if frame:GetInsertMode() == SCROLLING_MESSAGE_FRAME_INSERT_MODE_TOP then
+            delta = -delta
+        end
+        frame:ScrollByAmount(delta)
+    end)
+end
+
 local function Panel(name, owner)
     local panel = CreateFrame("Frame", name, owner)
     panel:SetHeight(rowHeight)
@@ -19,7 +28,7 @@ local function Panel(name, owner)
     return panel
 end
 
-local incoming = Panel("SleekChatIncoming", chat)
+local incoming = Panel("ChatWiseIncoming", chat)
 incoming:SetPoint("BOTTOMLEFT", nativeBackground, "TOPLEFT")
 incoming:SetPoint("BOTTOMRIGHT", nativeBackground, "TOPRIGHT")
 incoming.separator = incoming:CreateTexture(nil, "BORDER")
@@ -27,14 +36,14 @@ incoming.separator:SetColorTexture(0.88, 0.82, 0.71, 0.20)
 incoming.separator:SetHeight(1)
 incoming.separator:SetPoint("BOTTOMLEFT", incoming, "BOTTOMLEFT", channelSidePadding, 0)
 incoming.separator:SetPoint("BOTTOMRIGHT", incoming, "BOTTOMRIGHT", -channelSidePadding, 0)
-local outgoing = Panel("SleekChatOutgoing", chat)
+local outgoing = Panel("ChatWiseOutgoing", chat)
 -- The native editor has transparent padding below its visible input border.
 outgoing:SetPoint("TOPLEFT", editBox, "BOTTOMLEFT", 3, 3)
 
 -- Classic chat hides the entire edit box. Anchor the idle label to it, but
 -- parent the label to the footer so it remains visible in either chat style.
 local idleDestinationAlpha = 0.40
-local idleDestination = outgoing:CreateFontString("SleekChatIdleDestination", "OVERLAY", "ChatFontNormal")
+local idleDestination = outgoing:CreateFontString("ChatWiseIdleDestination", "OVERLAY", "ChatFontNormal")
 idleDestination:SetPoint("LEFT", editBox, "LEFT", 15, 0)
 idleDestination:SetPoint("RIGHT", editBox, "CENTER", 0, 0)
 idleDestination:SetJustifyH("LEFT")
@@ -74,7 +83,7 @@ end
 editBox:HookScript("OnShow", UpdateIdleDestination)
 editBox:HookScript("OnHide", UpdateIdleDestination)
 
-local releaseFocus = CreateFrame("Button", "SleekChatReleaseFocus", editBox, "BackdropTemplate")
+local releaseFocus = CreateFrame("Button", "ChatWiseReleaseFocus", editBox, "BackdropTemplate")
 releaseFocus:SetSize(24, 22)
 releaseFocus:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
 releaseFocus:SetBackdropColor(0.15, 0.12, 0.08, 0.95)
@@ -125,10 +134,10 @@ local function Outline(name, owner, top, bottom)
     outline:SetBackdropBorderColor(0.88, 0.82, 0.71, 0.22)
     return outline
 end
-Outline("SleekChatOutline", chat, incoming, outgoing)
+Outline("ChatWiseOutline", chat, incoming, outgoing)
 
 local combatLog = ChatFrame2
-local combatOutline = Outline("SleekChatCombatOutline", combatLog, combatLog.Background, combatLog.Background)
+local combatOutline = Outline("ChatWiseCombatOutline", combatLog, combatLog.Background, combatLog.Background)
 
 local function UseCheckboxFont(label)
     local font, size, flags = label:GetFont()
@@ -143,14 +152,14 @@ local function ViewButton(name, parent, targetTab)
     button:SetScript("OnClick", function() FCF_Tab_OnClick(targetTab, "LeftButton") end)
     return button
 end
-local openCombatLog = ViewButton("SleekChatOpenCombatLog", incoming, ChatFrame2Tab)
+local openCombatLog = ViewButton("ChatWiseOpenCombatLog", incoming, ChatFrame2Tab)
 openCombatLog.label = openCombatLog:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 UseCheckboxFont(openCombatLog.label)
 openCombatLog.label:SetPoint("LEFT")
 openCombatLog.label:SetText("Combat Log")
 openCombatLog.label:SetTextColor(1, 1, 1)
 
-local backToChat = ViewButton("SleekChatBackToChat", combatLog, ChatFrame1Tab)
+local backToChat = ViewButton("ChatWiseBackToChat", combatLog, ChatFrame1Tab)
 backToChat:SetPoint("BOTTOMLEFT", combatLog, "TOPLEFT", 0, 3)
 backToChat:SetSize(22, 24)
 local backArrow = backToChat:CreateTexture(nil, "ARTWORK")
@@ -205,16 +214,23 @@ local function NewCheck(label, filterKey)
         if channel then
             local info = C_ChatInfo.GetChannelInfoFromIdentifier(channel.name)
             if not info or info.channelType ~= Enum.PermanentChatChannelType.Zone or info.zoneChannelID ~= channel.zoneID then
-                self:SetChecked(not SleekChatHiddenChannels[self.filterKey])
+                self:SetChecked(not ChatWiseHiddenChannels[self.filterKey])
                 return
             end
         end
-        sleekChat.SetChannelHidden(self.filterKey, not self:GetChecked())
+        chatWise.SetChannelHidden(self.filterKey, not self:GetChecked())
     end)
     return check
 end
 
 local guildCheck = NewCheck("Guild", "GUILD")
+local raidCheck = NewCheck("Raid", "RAID")
+
+local function RaidType()
+    if IsInRaid(LE_PARTY_CATEGORY_HOME) then return "RAID" end
+    if IsInRaid(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+end
+
 local function MatchChatColor(label, color)
     label:SetTextColor(color.r, color.g, color.b)
 end
@@ -240,7 +256,7 @@ local function LayoutChecks(width)
         check.label:SetWidth(0)
         check.label:SetText(channel.label)
         widest = math.max(widest, math.ceil(check.label:GetStringWidth()) + channelLabelInset)
-        check:SetChecked(sleekChat.TrackJoinedChannel(channel))
+        check:SetChecked(chatWise.TrackJoinedChannel(channel))
     end
     for index = #channels + 1, #checks do checks[index]:Hide() end
     local available = math.max(1, width - 2 * channelSidePadding)
@@ -258,18 +274,34 @@ local function LayoutChecks(width)
         end
     end
     local inGuild = IsInGuild()
-    local rowCellWidth = cellWidth
-    if columns == 1 and inGuild and openCombatLog:IsShown() then rowCellWidth = (available - columnGap) / 2 end
+    local raidType = RaidType()
+    local controlCount = (inGuild and 1 or 0) + (raidType and 1 or 0) + (openCombatLog:IsShown() and 1 or 0)
+    local rowColumns = math.max(columns, controlCount)
+    local rowCellWidth = (available - (rowColumns - 1) * columnGap) / rowColumns
+    local column = 0
     lineHeight = 0
     if inGuild then
-        guildCheck:SetChecked(not SleekChatHiddenChannels.GUILD)
+        guildCheck:SetChecked(not ChatWiseHiddenChannels.GUILD)
         MatchChatColor(guildCheck.label, ChatTypeInfo.GUILD)
-        lineHeight = PlaceCheck(guildCheck, 0, rowCellWidth, top)
+        lineHeight = PlaceCheck(guildCheck, column, rowCellWidth, top)
+        column = column + 1
     else
         guildCheck:Hide()
     end
+    if raidType then
+        raidCheck:SetChecked(not ChatWiseHiddenChannels.RAID)
+        MatchChatColor(raidCheck.label, ChatTypeInfo[raidType])
+        lineHeight = math.max(lineHeight, PlaceCheck(raidCheck, column, rowCellWidth, top))
+        column = column + 1
+    else
+        raidCheck:Hide()
+    end
     if openCombatLog:IsShown() then
-        local left = channelSidePadding + (inGuild and rowCellWidth + columnGap or 0)
+        if column > 0 and rowCellWidth < openCombatLog.label:GetStringWidth() then
+            top = top + lineHeight + channelRowGap
+            column, rowCellWidth, lineHeight = 0, available, 0
+        end
+        local left = channelSidePadding + column * (rowCellWidth + columnGap)
         lineHeight = math.max(lineHeight, channelRowHeight)
         openCombatLog:SetPoint("TOPLEFT", incoming, "TOPLEFT", left, -top)
         openCombatLog:SetSize(rowCellWidth, lineHeight)
@@ -281,7 +313,7 @@ end
 
 local function PartyType()
     if IsInGroup(LE_PARTY_CATEGORY_HOME) then return "PARTY" end
-    if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+    if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and not IsInRaid(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
 end
 
 local function ReplyTarget()
@@ -302,6 +334,9 @@ local function SelectDestination(tab)
         if not target then return end
     elseif chatType == "PARTY" then
         chatType = PartyType()
+        if not chatType then return end
+    elseif chatType == "RAID" then
+        chatType = RaidType()
         if not chatType then return end
     elseif chatType == "GUILD" and not IsInGuild() then
         return
@@ -348,15 +383,149 @@ local function NewFooterButton(label, destination)
     return tab
 end
 
+local collapse = NewFooterButton("−")
+collapse:SetWidth(22)
+collapse:RegisterForClicks("LeftButtonDown")
+collapse:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText("Minimize chat")
+    GameTooltip:Show()
+end)
+collapse:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 local say = NewFooterButton("Say", "SAY")
 local party = NewFooterButton("Party", "PARTY")
 local guild = NewFooterButton("Guild", "GUILD")
+local raid = NewFooterButton("Raid", "RAID")
 local general = NewFooterButton("General", "CHANNEL")
 local reply = NewFooterButton("Reply", "REPLY")
 local emotes = NewFooterButton("Emotes")
 emotes:SetScript("OnClick", function(self)
     if editBox:HasFocus() then RememberDraftDestination() end
-    sleekChat.ToggleEmoteMenu(self)
+    chatWise.ToggleEmoteMenu(self)
+end)
+
+local function NewCollapsedControl(name)
+    local control = CreateFrame("Button", name, chat, "BackdropTemplate")
+    control:SetIgnoreParentAlpha(true)
+    control:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
+    control:SetBackdropColor(0.06, 0.05, 0.04, 0.8)
+    control:SetBackdropBorderColor(0.88, 0.82, 0.71, 0.35)
+    control:Hide()
+    return control
+end
+
+-- Classic chat hides its idle editor. Keep a click target at the same anchors
+-- for that case, and leave the real editor and draft in place in IM style.
+local collapsedInput = NewCollapsedControl("ChatWiseCollapsedInput")
+collapsedInput:SetAllPoints(editBox)
+local inputHint = collapsedInput:CreateFontString(nil, "OVERLAY", "ChatFontNormal")
+inputHint:SetPoint("LEFT", collapsedInput, "LEFT", 15, 0)
+inputHint:SetText("Open chat")
+
+local expandButton = NewCollapsedControl("ChatWiseExpandButton")
+expandButton:SetPoint("TOPLEFT", editBox, "BOTTOMLEFT", 3 + padding, -1)
+expandButton:SetSize(collapse:GetWidth(), rowHeight)
+local plus = expandButton:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+plus:SetPoint("CENTER")
+expandButton:SetFontString(plus)
+expandButton:SetHighlightFontObject("GameFontNormalSmall")
+expandButton:SetText("+")
+
+local collapsed = false
+local expandedAlpha, languageAlpha, editorIgnoredParentAlpha
+local suspendedMouse = {}
+
+-- Alpha leaves invisible links, scrollbar buttons and resize handles clickable.
+-- Keep native show/hide state intact as messages arrive and the dock updates.
+local function SuspendMouse(frame)
+    local clicks, motion, wheel = frame:IsMouseClickEnabled(), frame:IsMouseMotionEnabled(), frame:IsMouseWheelEnabled()
+    if clicks or motion or wheel then
+        suspendedMouse[frame] = {clicks, motion, wheel}
+        frame:EnableMouse(false)
+        frame:EnableMouseWheel(false)
+    end
+end
+
+local function SuspendMouseTree(frame)
+    if frame:IsForbidden() then return end
+    SuspendMouse(frame)
+    for _, child in ipairs({frame:GetChildren()}) do SuspendMouseTree(child) end
+end
+
+local function UpdateCollapsedInput()
+    collapsedInput:SetShown(collapsed and not editBox:IsShown())
+end
+editBox:HookScript("OnShow", UpdateCollapsedInput)
+editBox:HookScript("OnHide", UpdateCollapsedInput)
+
+local function ExpandChat()
+    if not collapsed then return end
+    collapsed = false
+    expandButton:Hide()
+    collapsedInput:Hide()
+    chat:SetAlpha(expandedAlpha)
+    editBox:SetIgnoreParentAlpha(editorIgnoredParentAlpha)
+    for frame, mouse in pairs(suspendedMouse) do
+        frame:SetMouseClickEnabled(mouse[1])
+        frame:SetMouseMotionEnabled(mouse[2])
+        frame:EnableMouseWheel(mouse[3])
+    end
+    wipe(suspendedMouse)
+    languageButton:SetAlpha(languageAlpha)
+    incoming:Show()
+    outgoing:Show()
+end
+
+collapse:SetScript("OnClick", function()
+    if collapsed then return end
+    GameTooltip:Hide()
+    if editBox:HasFocus() then
+        RememberDraftDestination()
+        editBox:ClearFocus()
+    end
+    ChatFrameUtil.SetLastActiveWindow(editBox)
+    expandedAlpha, languageAlpha = chat:GetAlpha(), languageButton:GetAlpha()
+    editorIgnoredParentAlpha = editBox:IsIgnoringParentAlpha()
+    collapsed = true
+    incoming:Hide()
+    outgoing:Hide()
+    SuspendMouse(chat)
+    for _, key in ipairs({"FontStringContainer", "ScrollBar", "ScrollToBottomButton", "ResizeButton", "buttonFrame", "clickAnywhereButton"}) do
+        if chat[key] then SuspendMouseTree(chat[key]) end
+    end
+    editBox:SetIgnoreParentAlpha(true)
+    SuspendMouse(languageButton)
+    languageButton:SetAlpha(0)
+    chat:SetAlpha(0)
+    UpdateCollapsedInput()
+    expandButton:Show()
+end)
+
+expandButton:SetScript("OnClick", ExpandChat)
+collapsedInput:SetScript("OnClick", function()
+    ExpandChat()
+    ChatFrameUtil.ActivateChat(editBox)
+end)
+editBox:HookScript("OnMouseDown", function(_, button)
+    if collapsed and button == "LeftButton" then
+        ExpandChat()
+        ChatFrameUtil.ActivateChat(editBox)
+    end
+end)
+editBox:HookScript("OnEditFocusGained", function()
+    -- OpenChat queues its initial text after focus is gained. Let its hook
+    -- handle Enter first, then cover other native ways to focus the editor.
+    if collapsed then C_Timer.After(0, function() if editBox:HasFocus() then ExpandChat() end end) end
+end)
+hooksecurefunc(ChatFrameUtil, "OpenChat", function(text)
+    if collapsed and editBox:HasFocus() then
+        if not issecretvalue(text) and text == "" then editBox.setText = 0 end
+        ExpandChat()
+    end
+end)
+chat:HookScript("OnHide", function()
+    if not chat:IsShown() then ExpandChat() end
 end)
 
 local function ActiveDestination()
@@ -371,6 +540,8 @@ local function ActiveDestination()
         local recipient = editBox:GetTellTarget()
         local latest, latestType = ReplyTarget()
         if latest and not issecretvalue(recipient) and recipient == latest and chatType == latestType then return "REPLY" end
+    elseif chatType == RaidType() then
+        return "RAID"
     elseif chatType == PartyType() then
         return "PARTY"
     else
@@ -387,6 +558,9 @@ end
 
 local function LayoutTabs(width)
     party:SetShown(PartyType() ~= nil)
+    local raidType = RaidType()
+    raid:SetShown(raidType ~= nil)
+    if raidType then MatchChatColor(raid.label, ChatTypeInfo[raidType]) end
     guild:SetShown(IsInGuild())
     local generalNumber = C_ChatInfo.GetGeneralChannelLocalID()
     general:SetShown(generalNumber ~= nil and generalNumber > 0)
@@ -402,7 +576,12 @@ local function LayoutTabs(width)
     local left, top = padding, 0
     for _, tab in ipairs(footerButtons) do
         if tab:IsShown() then
-            if left > padding and left + tab:GetWidth() + padding > width then
+            local requiredWidth = tab:GetWidth()
+            if tab == guild and raid:IsShown() then
+                local pairWidth = requiredWidth + gap + raid:GetWidth()
+                if pairWidth + 2 * padding <= width then requiredWidth = pairWidth end
+            end
+            if left > padding and left + requiredWidth + padding > width then
                 left = padding
                 top = top + rowHeight + gap
             end
@@ -434,7 +613,7 @@ local function QueueRefresh()
 end
 
 local observedTabs = {}
-local function UsesSleekChatTabs()
+local function UsesChatWiseTabs()
     local selected = FCFDock_GetSelectedWindow(GENERAL_CHAT_DOCK)
     return selected == chat or (selected == combatLog and combatLog.isDocked)
 end
@@ -512,7 +691,7 @@ local function FitCombatLogToChat()
             combatLog:SetPoint("BOTTOMRIGHT", outgoing, "BOTTOMRIGHT", -rightInset, -bottomInset)
         end
     else
-        -- Release only anchors that still belong to SleekChat when a window floats.
+        -- Release only anchors that still belong to ChatWise when a window floats.
         if topAnchor == incoming then combatLog:SetPoint("TOPLEFT", chat, "TOPLEFT", 0, 0) end
         if bottomAnchor == outgoing then combatLog:SetPoint("BOTTOMRIGHT", chat, "BOTTOMRIGHT", 0, 0) end
     end
@@ -532,22 +711,22 @@ local function HideTabStrip()
         local tab = _G[frame:GetName() .. "Tab"]
         if not observedTabs[tab] then
             tab:HookScript("OnShow", function(self)
-                if frame.isDocked and UsesSleekChatTabs() then self:Hide() end
+                if frame.isDocked and UsesChatWiseTabs() then self:Hide() end
             end)
             observedTabs[tab] = true
         end
-        if UsesSleekChatTabs() then tab:Hide() end
+        if UsesChatWiseTabs() then tab:Hide() end
     end
-    if UsesSleekChatTabs() then GENERAL_CHAT_DOCK.overflowButton:Hide() end
+    if UsesChatWiseTabs() then GENERAL_CHAT_DOCK.overflowButton:Hide() end
 end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(self, event)
     if event == "PLAYER_LOGIN" then
-        local category = sleekChat.InitializeSenderSettings()
-        sleekChat.CreateMinimapButton(category)
-        sleekChat.InitializeHistory()
+        local category = chatWise.InitializeSenderSettings()
+        chatWise.CreateMinimapButton(category)
+        chatWise.InitializeHistory()
         MatchBackground(incoming, nativeBackground)
         MatchBackground(outgoing, nativeBackground)
         hooksecurefunc(editBox, "UpdateHeader", UpdateTabSelection)

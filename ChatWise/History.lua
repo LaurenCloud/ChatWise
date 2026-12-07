@@ -1,17 +1,36 @@
-local _, sleekChat = ...
+local _, chatWise = ...
 local chat = ChatFrame1
+-- WoW reports a zone-channel change separately from join, leave and error notices.
+-- Filter before formatting so the notice never enters either chat history.
+ChatFrameUtil.AddMessageEventFilter("CHAT_MSG_CHANNEL_NOTICE", function(frame, event, notice, playerName, language, channelName, targetName, flags, zoneChannelID)
+    return frame == chat and not issecretvalue(notice) and notice == "YOU_CHANGED"
+        and not issecretvalue(zoneChannelID) and type(zoneChannelID) == "number" and zoneChannelID > 0
+end)
+
 local hidden, history
 local filtering, restoring = false, false
 local visibleCount = 0
 local messageFilters = {
     CHAT_MSG_GUILD = "GUILD",
     CHAT_MSG_GUILD_DISCORD = "GUILD",
+    CHAT_MSG_RAID = "RAID",
+    CHAT_MSG_RAID_LEADER = "RAID",
 }
+
+-- Instance parties and raids share event names. Remember the roster at arrival
+-- using the formatter's per-message payload, which survives native backfill.
+local instanceRaidPayloads = setmetatable({}, {__mode = "k"})
+local function IsInstanceChat(event)
+    return event == "CHAT_MSG_INSTANCE_CHAT" or event == "CHAT_MSG_INSTANCE_CHAT_LEADER"
+end
 
 -- The native formatter stores the original CHAT_MSG_CHANNEL payload after the
 -- history IDs. Field seven identifies General, Trade, etc. across slot changes.
 local function HiddenMessage(text, red, green, blue, chatTypeID, accessID, typeID, event, payload)
     if issecretvalue(event) then return false end
+    if IsInstanceChat(event) then
+        return hidden.RAID == true and not issecretvalue(payload) and instanceRaidPayloads[payload] == true
+    end
     if event ~= "CHAT_MSG_CHANNEL" then return hidden[messageFilters[event]] == true end
     if issecretvalue(payload) or type(payload) ~= "table" or not canaccesstable(payload) then return false end
     local channelID = payload[7]
@@ -77,36 +96,46 @@ local function ApplyVisibility(readingIndex)
     end
 end
 
-function sleekChat.SetChannelHidden(channelID, hide)
+function chatWise.SetChannelHidden(channelID, hide)
     if (hidden[channelID] == true) == hide then return end
     local readingIndex = GetReadingIndex()
     hidden[channelID] = hide or nil
     ApplyVisibility(readingIndex)
 end
 
-function sleekChat.TrackJoinedChannel(channel)
-    -- Migrate a native window exclusion from the previous SleekChat once. WoW must
+function chatWise.TrackJoinedChannel(channel)
+    -- Migrate a native window exclusion from the previous ChatWise once. WoW must
     -- deliver the channel to this window to retain lines received while hidden.
     if not chat:ContainsChannel(channel.name) then
         for _, nativeID in pairs(chat.zoneChannelList) do
             if nativeID == channel.zoneID then return not hidden[channel.zoneID] end
         end
-        sleekChat.SetChannelHidden(channel.zoneID, true)
+        chatWise.SetChannelHidden(channel.zoneID, true)
         chat:SetChannelEnabled(channel.name, true)
     end
     return not hidden[channel.zoneID]
 end
 
-function sleekChat.InitializeHistory()
-    SleekChatHiddenChannels = SleekChatHiddenChannels or {}
-    hidden = SleekChatHiddenChannels
+function chatWise.InitializeHistory()
+    ChatWiseHiddenChannels = ChatWiseHiddenChannels or {}
+    hidden = ChatWiseHiddenChannels
     hidden.WHISPER = nil
     -- Keep Guild delivery enabled so its checkbox can restore hidden arrivals.
     if not chat:ContainsMessageGroup("GUILD") then
         hidden.GUILD = true
         chat:AddMessageGroup("GUILD")
     end
+    if not chat:ContainsMessageGroup("RAID") then
+        hidden.RAID = true
+        chat:AddMessageGroup("RAID")
+    end
+    if not chat:ContainsMessageGroup("RAID_LEADER") then chat:AddMessageGroup("RAID_LEADER") end
     hooksecurefunc(chat, "AddMessage", function(_, ...)
+        local event, payload = select(8, ...)
+        if not issecretvalue(event) and IsInstanceChat(event) and IsInRaid(LE_PARTY_CATEGORY_INSTANCE)
+            and not issecretvalue(payload) and type(payload) == "table" then
+            instanceRaidPayloads[payload] = true
+        end
         if not filtering or restoring then return end
         local limit = history:GetMaxLines()
         local evictVisible = history:GetNumMessages() == limit and visibleCount < limit and not HiddenMessage(history:GetMessageInfo(1))

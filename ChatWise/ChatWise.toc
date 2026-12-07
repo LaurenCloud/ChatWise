@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: ChatWise
+## Notes: Channel visibility, draft destinations and player identities for the native chat window.
+## Version: 1.9.0
+## SavedVariablesPerCharacter: ChatWiseHiddenChannels, ChatWiseSenderSettings, ChatWiseMinimapAngle, ChatWiseLookupCounts
+## Author: Lauren
+## Category: Chat
+## IconTexture: Interface\AddOns\ChatWise\Icon.tga
+## X-License: MIT
+
+Minimap.lua
+Sender.lua
+History.lua
+Emotes.lua
+ChatWise.lua

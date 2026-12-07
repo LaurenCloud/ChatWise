@@ -1,4 +1,4 @@
-![SleekChat](https://raw.githubusercontent.com/LaurenCloud/SleekChat/main/artwork/SleekChat-banner.png)
+![ChatWise](artwork/ChatWise-banner.png)
 
 ## Features for WoW Forever
 
@@ -6,16 +6,18 @@
 - **Dungeon whispers.** Check a potential party member’s level and class right in their whisper.
 - **Channel checkboxes.** Hide Guild during a dungeon or General when it gets toxic. Whispers still come through.
 
-  ![SleekChat chat window with General, LocalDefense, and OOC checked and Guild unchecked](https://raw.githubusercontent.com/LaurenCloud/SleekChat/2fe3343d0233898dda193c41ada61dd2eb4b7be2/artwork/SleekChat-chat-window.png)
+  ![ChatWise chat window with General, LocalDefense, and OOC checked and Guild unchecked](artwork/ChatWise-chat-window.png)
 
 - **Stay joined.** Hidden channels keep receiving messages. Check a channel again to see everything still in WoW’s chat history, in order. No `/leave` or rejoining.
 - **Emote menu.** Browse by category or search by name, command, or alias. Click an emote to perform it on your target.
 
-  ![SleekChat emote menu showing the search box, categories, and a page of slash commands](https://raw.githubusercontent.com/LaurenCloud/SleekChat/2fe3343d0233898dda193c41ada61dd2eb4b7be2/artwork/SleekChat-emote-menu.png)
+  ![ChatWise emote menu showing the search box, categories, and a page of slash commands](artwork/ChatWise-emote-menu.png)
 
-- **Draft destinations.** Switch between Say, Party, Guild, General, and Reply while keeping your text, item links, and cursor in place.
+- **Draft destinations.** Switch between Say, Party, Guild, Raid, General, and Reply while keeping your text, item links, and cursor in place.
 - **Per-character settings.** Choose which sender details to show from the minimap button. Each character remembers its channel filters.
 
 ## Manual installation
 
-Download the repository ZIP, copy the inner `SleekChat` folder into `World of Warcraft/_forever_/Interface/AddOns/`, and restart WoW.
+Download the repository ZIP, copy the inner `ChatWise` folder into `World of Warcraft/_forever_/Interface/AddOns/`, and restart WoW.
+
+To carry settings over from SleekChat, close WoW and back up your WTF folder. In each character’s SavedVariables folder, rename SleekChat.lua to ChatWise.lua and change the SleekChat prefix on the saved variable names inside to ChatWise. Remove the old SleekChat addon folder before starting WoW. You can check sender lookup counts with /chatwise lookups.

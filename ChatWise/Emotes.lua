@@ -1,4 +1,4 @@
-local _, sleekChat = ...
+local _, chatWise = ...
 local categories = {"All", "Social", "Reactions", "Actions", "Voice"}
 local categoryTokens = {
     Social = "APOLOGIZE BECKON BOW BYE CHEER COMMEND CONGRATULATE CUDDLE CURTSEY ENCOURAGE FLIRT GREET HELLO HIGHFIVE HOLDHAND HUG KISS LOVE PAT PEER PET SALUTE SHAKE SOOTHE THANK TRUCE WAVE WELCOME WINK YW",
@@ -56,7 +56,7 @@ local function TextButton(parent, label, width, height, alignment)
 end
 
 local function CreateEmoteMenu(launcher)
-    local menu = CreateFrame("Frame", "SleekChatEmoteMenu", launcher, "BackdropTemplate")
+    local menu = CreateFrame("Frame", "ChatWiseEmoteMenu", launcher, "BackdropTemplate")
     menu:Hide()
     menu:SetSize(254, 212)
     menu:SetPoint("BOTTOMRIGHT", launcher, "TOPRIGHT", 0, 3)
@@ -69,7 +69,7 @@ local function CreateEmoteMenu(launcher)
     menu:SetBackdropColor(0.055, 0.05, 0.045, 0.97)
     menu:SetBackdropBorderColor(0.88, 0.82, 0.71, 0.45)
 
-    local search = CreateFrame("EditBox", "SleekChatEmoteSearch", menu, "SearchBoxTemplate")
+    local search = CreateFrame("EditBox", "ChatWiseEmoteSearch", menu, "SearchBoxTemplate")
     search:SetPoint("TOPLEFT", menu, "TOPLEFT", 10, -7)
     search:SetSize(209, 23)
     local close = TextButton(menu, "×", 23, 23, "CENTER")
@@ -160,7 +160,7 @@ local function CreateEmoteMenu(launcher)
 end
 
 local emoteMenu
-function sleekChat.ToggleEmoteMenu(launcher)
+function chatWise.ToggleEmoteMenu(launcher)
     emoteMenu = emoteMenu or CreateEmoteMenu(launcher)
     emoteMenu:SetShown(not emoteMenu:IsShown())
 end
