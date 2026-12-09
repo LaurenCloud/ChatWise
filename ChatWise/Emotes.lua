@@ -1,5 +1,5 @@
 local _, chatWise = ...
-local categories = {"All", "Social", "Reactions", "Actions", "Voice"}
+local druidFormTokens = {DANCE = true, LAYDOWN = true, SIT = true, SLEEP = true, STAND = true}
 local categoryTokens = {
     Social = "APOLOGIZE BECKON BOW BYE CHEER COMMEND CONGRATULATE CUDDLE CURTSEY ENCOURAGE FLIRT GREET HELLO HIGHFIVE HOLDHAND HUG KISS LOVE PAT PEER PET SALUTE SHAKE SOOTHE THANK TRUCE WAVE WELCOME WINK YW",
     Reactions = "AGREE AMAZE ANGRY APPLAUD AWE BASHFUL BLINK BLUSH BORED CACKLE CHUCKLE CLAP CONFUSED COWER CRINGE CRY CURIOUS DISAGREE DOUBT EMBARRASS FACEPALM FROWN GASP GIGGLE GLOWER GRIN GROAN GUFFAW HAPPY IMPRESSED JEALOUS LAUGH MOURN NERVOUS NO NOD OOPS PANIC PITY POUT PROUD PUZZLE REGRET ROLLEYES SAD SCARED SCOFF SCOWL SHIVER SHRUG SHY SIGH SMILE SMIRK SNICKER SOB SURPRISED SUSPICIOUS WHOA WINCE WOW YAWN",
@@ -108,7 +108,9 @@ local function CreateEmoteMenu(launcher)
         local query = (search:GetText() or ""):lower():match("^%s*/?(.-)%s*$")
         matches = {}
         for _, entry in ipairs(entries) do
-            if (category == "All" or entry.category == category or (category == "Voice" and entry.voice)) and entry.searchText:find(query, 1, true) then
+            local matchesCategory = category == "All" or entry.category == category
+                or (category == "Voice" and entry.voice) or (category == "In Form" and druidFormTokens[entry.token])
+            if matchesCategory and entry.searchText:find(query, 1, true) then
                 matches[#matches + 1] = entry
             end
         end
@@ -116,6 +118,9 @@ local function CreateEmoteMenu(launcher)
         ShowPage(1)
     end
 
+    local categories = {"All", "Social", "Reactions", "Actions", "Voice"}
+    local _, playerClass = UnitClass("player")
+    if playerClass == "DRUID" then categories[#categories + 1] = "In Form" end
     for index, name in ipairs(categories) do
         local button = TextButton(menu, name, 75, 21, "LEFT")
         button:SetPoint("TOPLEFT", menu, "TOPLEFT", 7, -36 - (index - 1) * 21)

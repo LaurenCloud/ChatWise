@@ -43,15 +43,39 @@ outgoing:SetPoint("TOPLEFT", editBox, "BOTTOMLEFT", 3, 3)
 -- Classic chat hides the entire edit box. Anchor the idle label to it, but
 -- parent the label to the footer so it remains visible in either chat style.
 local idleDestinationAlpha = 0.40
+local editorLeftPadding = 15
 local idleDestination = outgoing:CreateFontString("ChatWiseIdleDestination", "OVERLAY", "ChatFontNormal")
-idleDestination:SetPoint("LEFT", editBox, "LEFT", 15, 0)
+idleDestination:SetPoint("LEFT", editBox, "LEFT", editorLeftPadding, 0)
 idleDestination:SetPoint("RIGHT", editBox, "CENTER", 0, 0)
 idleDestination:SetJustifyH("LEFT")
 idleDestination:SetWordWrap(false)
 idleDestination:SetAlpha(idleDestinationAlpha)
 
-local function UpdateIdleDestination()
+local nativeLeftInset
+local function UpdateDestinationPrefix()
     local header = editBox.header
+    local draft = editBox:GetText()
+    local startsWithSlash = not issecretvalue(draft) and draft and draft:sub(1, 1) == "/"
+    if startsWithSlash or nativeLeftInset then
+        local left, right, top, bottom = editBox:GetTextInsets()
+        if startsWithSlash then
+            -- A native header refresh can change the destination width mid-command.
+            if left ~= editorLeftPadding then
+                nativeLeftInset = left
+                editBox:SetTextInsets(editorLeftPadding, right, top, bottom)
+            end
+        else
+            if left == editorLeftPadding then editBox:SetTextInsets(nativeLeftInset, right, top, bottom) end
+            nativeLeftInset = nil
+        end
+    end
+    if editBox.languageHeader then editBox.languageHeader:SetAlpha(startsWithSlash and 0 or 1) end
+    if startsWithSlash then
+        header:SetAlpha(0)
+        editBox.headerSuffix:SetAlpha(0)
+        idleDestination:Hide()
+        return
+    end
     local focused = editBox:HasFocus()
     local nativeHeaderVisible = editBox:IsShown() and header:IsShown()
     local headerAlpha = nativeHeaderVisible and not focused and idleDestinationAlpha or 1
@@ -80,8 +104,9 @@ local function UpdateIdleDestination()
     idleDestination:SetText(text)
     idleDestination:Show()
 end
-editBox:HookScript("OnShow", UpdateIdleDestination)
-editBox:HookScript("OnHide", UpdateIdleDestination)
+editBox:HookScript("OnTextChanged", UpdateDestinationPrefix)
+editBox:HookScript("OnShow", UpdateDestinationPrefix)
+editBox:HookScript("OnHide", UpdateDestinationPrefix)
 
 local releaseFocus = CreateFrame("Button", "ChatWiseReleaseFocus", editBox, "BackdropTemplate")
 releaseFocus:SetSize(24, 22)
@@ -118,7 +143,7 @@ local function UpdateFocusControl()
     editBox:SetPoint("RIGHT", chat.ScrollBar, "RIGHT", 8 - reservedWidth, 0)
     releaseFocus:SetPoint("LEFT", neighbor, "RIGHT", gap, 0)
     releaseFocus:SetShown(focused)
-    UpdateIdleDestination()
+    UpdateDestinationPrefix()
 end
 editBox:HookScript("OnEditFocusGained", UpdateFocusControl)
 editBox:HookScript("OnEditFocusLost", UpdateFocusControl)
@@ -350,6 +375,7 @@ local function SelectDestination(tab)
         editBox:SetTellTarget(target)
     end
     editBox:SetChatType(chatType)
+    editBox:SetStickyType(chatType)
     editBox:UpdateHeader()
 end
 
@@ -730,9 +756,9 @@ events:SetScript("OnEvent", function(self, event)
         MatchBackground(incoming, nativeBackground)
         MatchBackground(outgoing, nativeBackground)
         hooksecurefunc(editBox, "UpdateHeader", UpdateTabSelection)
-        hooksecurefunc(editBox, "UpdateHeader", UpdateIdleDestination)
-        hooksecurefunc(editBox, "UpdateNewcomerEditBoxHint", UpdateIdleDestination)
-        UpdateIdleDestination()
+        hooksecurefunc(editBox, "UpdateHeader", UpdateDestinationPrefix)
+        hooksecurefunc(editBox, "UpdateNewcomerEditBoxHint", UpdateDestinationPrefix)
+        UpdateDestinationPrefix()
         HideTabStrip()
         hooksecurefunc("FCFDock_UpdateTabs", HideTabStrip)
         hooksecurefunc("FCFDock_ForceReanchoring", FitCombatLogToChat)

@@ -6,7 +6,7 @@
 - **Dungeon whispers.** Check a potential party member’s level and class right in their whisper.
 - **Channel checkboxes.** Hide Guild during a dungeon or General when it gets toxic. Whispers still come through.
 
-  ![ChatWise chat window with General, LocalDefense, and OOC checked and Guild unchecked](artwork/ChatWise-chat-window.png)
+  ![ChatWise in Ironforge with General, OOC, and Guild checked, player levels, races, and class icons beside names, and Guild selected for the draft](artwork/ChatWise-chat-window.png)
 
 - **Stay joined.** Hidden channels keep receiving messages. Check a channel again to see everything still in WoW’s chat history, in order. No `/leave` or rejoining.
 - **Emote menu.** Browse by category or search by name, command, or alias. Click an emote to perform it on your target.
@@ -18,6 +18,6 @@
 
 ## Manual installation
 
-Download the repository ZIP, copy the inner `ChatWise` folder into `World of Warcraft/_forever_/Interface/AddOns/`, and restart WoW.
+Download the [ChatWise release ZIP](https://github.com/LaurenCloud/ChatWise/releases/latest) and extract its `ChatWise` folder into `World of Warcraft/_forever_/Interface/AddOns/`. Restart WoW.
 
 To carry settings over from SleekChat, close WoW and back up your WTF folder. In each character’s SavedVariables folder, rename SleekChat.lua to ChatWise.lua and change the SleekChat prefix on the saved variable names inside to ChatWise. Remove the old SleekChat addon folder before starting WoW. You can check sender lookup counts with /chatwise lookups.

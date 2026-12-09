@@ -1,9 +1,9 @@
 local _, chatWise = ...
 local chat = ChatFrame1
--- WoW reports a zone-channel change separately from join, leave and error notices.
+-- SUSPENDED is the automatic zone departure. An explicit leave sends YOU_LEFT.
 -- Filter before formatting so the notice never enters either chat history.
 ChatFrameUtil.AddMessageEventFilter("CHAT_MSG_CHANNEL_NOTICE", function(frame, event, notice, playerName, language, channelName, targetName, flags, zoneChannelID)
-    return frame == chat and not issecretvalue(notice) and notice == "YOU_CHANGED"
+    return frame == chat and not issecretvalue(notice) and (notice == "YOU_CHANGED" or notice == "SUSPENDED")
         and not issecretvalue(zoneChannelID) and type(zoneChannelID) == "number" and zoneChannelID > 0
 end)
 
