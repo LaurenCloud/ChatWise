@@ -19,4 +19,4 @@ ChatWise shows each player’s level, race, and class icon beside their name in 
 
 ## Manual installation
 
-Download the [ChatWise release ZIP](https://github.com/LaurenCloud/ChatWise/releases/latest) and extract its `ChatWise` folder into `World of Warcraft/_forever_/Interface/AddOns/`. Restart WoW.
+Download the ChatWise ZIP from the **Files** tab on this CurseForge page and extract its `ChatWise` folder into `World of Warcraft/_forever_/Interface/AddOns/`. Restart WoW.
