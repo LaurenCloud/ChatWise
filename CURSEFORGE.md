@@ -7,7 +7,7 @@ ChatWise shows each player’s level, race, and class icon beside their name in 
 - **Customize player labels.** Use the minimap button to choose which details appear on new messages. Each character remembers your choices.
 - **Channel checkboxes.** Hide Guild during a dungeon or General when it gets toxic. Whispers still come through.
 
-  ![ChatWise in Ironforge with General, OOC, and Guild checked, player levels, races, and class icons beside names, and Guild selected for the draft](https://raw.githubusercontent.com/LaurenCloud/ChatWise/v1.9.0/artwork/ChatWise-chat-window.png)
+  ![ChatWise in Ironforge with General, OOC, and Guild checked, player levels, races, and class icons beside names, and Guild selected for the draft](https://raw.githubusercontent.com/LaurenCloud/ChatWise/2710193be1ba1662d95003cd499b76cbf8cae70a/artwork/ChatWise-chat-window.png)
 
 - **Stay joined.** Hidden channels keep receiving messages. Check a channel again to see everything still in WoW’s chat history, in order. No `/leave` or rejoining.
 - **Emote menu.** Browse by category or search by name, command, or alias. Click an emote to perform it on your target.

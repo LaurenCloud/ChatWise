@@ -18,6 +18,6 @@
 
 ## Manual installation
 
-Download the [ChatWise release ZIP](https://github.com/LaurenCloud/ChatWise/releases/latest) and extract its `ChatWise` folder into `World of Warcraft/_forever_/Interface/AddOns/`. Restart WoW.
+Download the [repository ZIP](https://github.com/LaurenCloud/ChatWise/archive/refs/heads/main.zip), open `ChatWise-main`, and copy the inner `ChatWise` folder into `World of Warcraft/_forever_/Interface/AddOns/`. Restart WoW.
 
 To carry settings over from SleekChat, close WoW and back up your WTF folder. In each character’s SavedVariables folder, rename SleekChat.lua to ChatWise.lua and change the SleekChat prefix on the saved variable names inside to ChatWise. Remove the old SleekChat addon folder before starting WoW. You can check sender lookup counts with /chatwise lookups.
