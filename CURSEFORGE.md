@@ -4,7 +4,7 @@ ChatWise shows each player’s level, race, and class icon beside their name in 
 
 ## Features for WoW Forever
 
-•&nbsp;**Customize player labels.** Use the minimap button to choose which details appear on new messages. Each character remembers your choices.
+- **Customize player labels.** Use the minimap button to choose which details appear on new messages. Each character remembers your choices.
 
 &nbsp;
 
@@ -14,7 +14,7 @@ ChatWise shows each player’s level, race, and class icon beside their name in 
 
 &nbsp;
 
-•&nbsp;**Stay joined.** Hidden channels keep receiving messages. Check a channel again to see everything still in WoW’s chat history, in order. No `/leave` or rejoining.
+- **Stay joined.** Hidden channels keep receiving messages. Check a channel again to see everything still in WoW’s chat history, in order. No `/leave` or rejoining.
 
 &nbsp;
 
@@ -24,11 +24,11 @@ ChatWise shows each player’s level, race, and class icon beside their name in 
 
 &nbsp;
 
-•&nbsp;**Draft destinations.** Switch between Say, Party, Guild, Raid, General, and Reply while keeping your text, item links, and cursor in place. The Raid button and checkbox appear when you join a raid.
+- **Draft destinations.** Switch between Say, Party, Guild, Raid, General, and Reply while keeping your text, item links, and cursor in place. The Raid button and checkbox appear when you join a raid.
 
 &nbsp;
 
-•&nbsp;**Per-character filters.** Each character remembers which channels you’ve hidden.
+- **Per-character filters.** Each character remembers which channels you’ve hidden.
 
 ## Manual installation
 
