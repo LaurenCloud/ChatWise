@@ -24,19 +24,27 @@ ChatWise shows each player’s level, race, and class icon beside their name in 
 
 &nbsp;
 
-- **Draft destinations.** Click a destination or press **Tab** to cycle through Say, Party, Guild, Raid, General, and Reply. Tab skips unavailable destinations and wraps to Say. Your text, item links, and cursor stay in place.
-
-&nbsp;
-
-- **Edit your message.** Click between letters or press **Left** and **Right** to move the blinking gold cursor. Drag to select text.
-
-&nbsp;
-
-- **Pause or discard.** Press **Escape** to keep a draft and **Enter** to resume it. Click **×** to discard it without sending. Drafts do not survive a UI reload or logout.
-
-&nbsp;
-
 - **Per-character filters.** Each character remembers which channels you’ve hidden.
+
+## Editing a message
+
+In the main chat box, the blinking gold cursor shows where your next character will go.
+
+&nbsp;
+
+- **Click** between letters to place the cursor there. Drag to select text.
+
+&nbsp;
+
+- **Left (←)** and **Right (→)** move the cursor without turning the camera. No Alt key required.
+
+&nbsp;
+
+- **Tab** moves to the next available destination on the right, keeping your draft, item links, and cursor in place. You can also click a tab directly.
+
+**Tab** replaces autocomplete and cycles through **Say → Party → Guild → Raid → General → Reply → Say**. It skips unavailable tabs. If you’re solo, in a guild, and haven’t received a whisper, the cycle is **Say → Guild → General → Say**.
+
+Press **Escape** to keep a draft and **Enter** to resume it. Click **×** to discard it without sending. Drafts do not survive a UI reload or logout.
 
 ## Manual installation
 
