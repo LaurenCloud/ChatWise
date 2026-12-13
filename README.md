@@ -16,10 +16,19 @@
   ![ChatWise emote menu showing the search box, categories, and a page of slash commands](artwork/ChatWise-emote-menu.png)
 
 - **Guildmate banner.** Spot guildmates outside Guild chat by the small banner next to their name.
-- **Draft destinations.** Click a destination or press **Tab** to cycle through Say, Party, Guild, Raid, General, and Reply. Tab skips unavailable destinations and wraps to Say. It takes the place of autocomplete in the main chat box.
-- **Edit your message.** Click between letters or use **Left** and **Right** to move the blinking gold cursor. Drag to select text.
-- **Pause or discard.** Press **Escape** to keep a draft and **Enter** to resume with the same destination, item links, and cursor position. Click **×** to discard without sending. Drafts do not survive a UI reload or logout.
 - **Per-character settings.** Choose which sender details to show from the minimap button. Each character remembers its channel filters.
+
+## Editing a message
+
+In the main chat box, the blinking gold cursor shows where your next character will go.
+
+- **Click** between letters to place the cursor there. Drag to select text.
+- **Left (←)** and **Right (→)** move the cursor without turning the camera. No Alt key required.
+- **Tab** moves to the next available destination on the right, keeping your draft, item links, and cursor in place. You can also click a tab directly.
+
+**Tab** replaces autocomplete and cycles through **Say → Party → Guild → Raid → General → Reply → Say**. It skips unavailable tabs. If you’re solo, in a guild, and haven’t received a whisper, the cycle is **Say → Guild → General → Say**.
+
+Press **Escape** to keep a draft and **Enter** to resume it. Click **×** to discard it without sending. Drafts do not survive a UI reload or logout.
 
 ## Manual installation
 
