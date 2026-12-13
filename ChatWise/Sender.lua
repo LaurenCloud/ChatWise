@@ -1,6 +1,54 @@
 local _, chatWise = ...
-local preferences = { showLevel = true, showRace = true, showClassIcon = true }
+local preferences = { showLevel = true, showRace = true, showClassIcon = true, showGuildIcon = true }
 local lookupCounts = { completed = 0, throttled = 0, scheduledRefreshes = 0, throttledRefreshes = 0 }
+
+local function GuildBanner()
+    local color = ChatTypeInfo.GUILD
+    return ("|TInterface\\AddOns\\ChatWise\\GuildBanner.tga:9:9:0:0:32:32:0:32:0:32:%d:%d:%d|t "):format(
+        math.floor(color.r * 255 + 0.5), math.floor(color.g * 255 + 0.5), math.floor(color.b * 255 + 0.5))
+end
+
+local function ClassIcon(classToken)
+    return CreateAtlasMarkup(GetClassAtlas(classToken:lower()), 10, 10) .. " "
+end
+
+-- Inspect only the sender link on demand. A tag in the message body says
+-- nothing about what the client was asked to draw beside the player's name.
+local function LastPartyBanner()
+    for index = ChatFrame1:GetNumMessages(), 1, -1 do
+        local text, _, _, _, _, _, _, event = ChatFrame1:GetMessageInfo(index)
+        if not issecretvalue(event) and (event == "CHAT_MSG_PARTY" or event == "CHAT_MSG_PARTY_LEADER")
+            and not issecretvalue(text) and type(text) == "string" then
+            local label = text:match("|Hplayer:[^|]*|h(.-)|h")
+            if label and label:find("Interface\\AddOns\\ChatWise\\GuildBanner.tga:", 1, true) then
+                local class = label:match("|A:classicon%-(%a+):")
+                return class and (class .. " tag present") or "no class tag"
+            end
+        end
+    end
+end
+
+local function ShowIconSamples(classToken)
+    local lastBanner = LastPartyBanner()
+    local banner = GuildBanner()
+    local details = "|cffb0b0b042|r |cffb0b0b0Human|r "
+    local name = classToken == "HUNTER" and "|cffaadd77Hunter|r" or "|cff69ccf0Mage|r"
+    local classIcon = ClassIcon(classToken)
+    local texture = CreateTextureMarkup("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES",
+        256, 256, 10, 10, unpack(CLASS_ICON_TCOORDS[classToken])) .. " "
+    local function Sample(label, group, inside, icon, outside)
+        local text = "[" .. inside .. details .. icon .. name .. "]"
+        if group then text = GetPlayerLink(UnitName("player"), text, 0, group) end
+        ChatFrame1:AddMessage(label .. "  " .. (outside or "") .. text, 0.8, 0.8, 1)
+    end
+    Sample("Solo", "PARTY", "", classIcon)
+    Sample("Party", "PARTY", banner, classIcon)
+    Sample("Channel", "CHANNEL", banner, classIcon)
+    Sample("Plain", nil, banner, classIcon)
+    Sample("Split", "PARTY", "", classIcon, banner)
+    Sample("Texture", "PARTY", banner, texture)
+    if lastBanner then ChatFrame1:AddMessage("Last Party banner: " .. lastBanner) end
+end
 
 function chatWise.InitializeSenderSettings()
     ChatWiseSenderSettings = ChatWiseSenderSettings or {}
@@ -9,13 +57,20 @@ function chatWise.InitializeSenderSettings()
     lookupCounts = ChatWiseLookupCounts
     SLASH_CHATWISE1 = "/chatwise"
     SlashCmdList.CHATWISE = function(command)
-        if command:lower():match("^%s*lookups%s*$") then
+        local option = command:lower():match("^%s*(.-)%s*$")
+        if option == "icons" or option == "icons hunter" or option == "icons mage" then
+            ShowIconSamples(option == "icons mage" and "MAGE" or "HUNTER")
+        elseif option == "editor" then
+            chatWise.InspectNextDraft()
+        elseif option == "click" then
+            chatWise.InspectNextClick()
+        elseif option == "lookups" then
             local attempts = lookupCounts.completed + lookupCounts.throttled
             local percent = attempts > 0 and 100 * lookupCounts.throttled / attempts or 0
             print(("ChatWise sender lookups on this character: %d attempts, %d throttled (%.1f%%). Five-minute refreshes: %d attempts, %d throttled."):format(
                 attempts, lookupCounts.throttled, percent, lookupCounts.scheduledRefreshes, lookupCounts.throttledRefreshes))
         else
-            print("Use /chatwise lookups to see this character's sender lookup counts.")
+            print("Use /chatwise click to check cursor placement, /chatwise editor to check draft visibility, /chatwise lookups for sender counts or /chatwise icons [hunter|mage] for local icon samples.")
         end
     end
     local category = Settings.RegisterVerticalLayoutCategory("ChatWise")
@@ -26,6 +81,7 @@ function chatWise.InitializeSenderSettings()
     AddCheckbox("showLevel", "Show player level", "Show the sender's level when available on new chat messages.")
     AddCheckbox("showRace", "Show race", "Show the sender's race on new chat messages.")
     AddCheckbox("showClassIcon", "Show class icon", "Show the sender's class icon next to their name on new chat messages.")
+    AddCheckbox("showGuildIcon", "Show guildmate icon", "Mark guildmates outside Guild and Officer chat with a banner in your Guild chat color.")
     Settings.RegisterAddOnCategory(category)
     return category
 end
@@ -52,7 +108,7 @@ local function ReadableLevel(value)
     if not issecretvalue(value) and type(value) == "number" and value > 0 then return value end
 end
 
-local guildLevels, guildRosterChanged, nextGuildRosterRequest = {}, true, 0
+local guildMembers, guildRosterChanged, nextGuildRosterRequest = {}, true, 0
 local guildRosterUpdatedAt = GetTime()
 local rosterEvents = CreateFrame("Frame")
 rosterEvents:RegisterEvent("GUILD_ROSTER_UPDATE")
@@ -66,31 +122,35 @@ rosterEvents:SetScript("OnEvent", function(_, event, unit)
     guildRosterUpdatedAt = GetTime()
 end)
 
-local function GuildLevel(guid, now)
+local function GuildMember(guid, now)
     if not IsInGuild() then return end
     if now >= nextGuildRosterRequest then
         nextGuildRosterRequest = now + levelRefreshSeconds
         C_GuildInfo.GuildRoster()
     end
-    if now - guildRosterUpdatedAt >= levelRefreshSeconds then return end
     if guildRosterChanged then
-        wipe(guildLevels)
+        wipe(guildMembers)
         for index = 1, GetNumGuildMembers() do
             local _, _, _, level, _, _, _, _, _, _, _, _, _, _, _, _, memberGUID = GetGuildRosterInfo(index)
-            if ReadableString(memberGUID) then guildLevels[memberGUID] = ReadableLevel(level) end
+            -- A missing level still confirms membership.
+            if ReadableString(memberGUID) then guildMembers[memberGUID] = ReadableLevel(level) or false end
         end
         guildRosterChanged = false
     end
-    return guildLevels[guid]
+    local level = guildMembers[guid]
+    if level == nil then return false end
+    -- Keep the marker while waiting for fresh levels from the same guild.
+    if now - guildRosterUpdatedAt >= levelRefreshSeconds then return true end
+    return true, level
 end
 
-local function SenderLevel(guid, entry, now)
+local function SenderLevel(guid, entry, now, guildLevel)
     local unit = UnitTokenFromGUID(guid)
     local level
     if ReadableString(unit) then
         level = ReadableLevel(UnitLevel(unit))
     end
-    level = level or GuildLevel(guid, now)
+    level = level or guildLevel
     if level then
         if entry then entry.confirmedLevel = level end
         return level
@@ -138,14 +198,17 @@ local function SenderIdentity(guid, now)
         entry.race = race:match(" (Skyborne)$") or race
     end
     if ReadableString(classToken) and CLASS_ICON_TCOORDS[classToken] then
-        entry.icon = CreateAtlasMarkup(GetClassAtlas(classToken:lower()), 10, 10) .. " "
+        entry.icon = ClassIcon(classToken)
     end
     return entry
 end
 
 ChatFrameUtil.AddSenderNameFilter(function(event, decoratedName, ...)
     if not playerEvents[event] or not ReadableString(decoratedName) then return end
-    if not (preferences.showLevel or preferences.showRace or preferences.showClassIcon) then return end
+    local showDetails = preferences.showLevel or preferences.showRace or preferences.showClassIcon
+    local showGuildIcon = preferences.showGuildIcon and event ~= "CHAT_MSG_GUILD" and event ~= "CHAT_MSG_GUILD_DISCORD"
+        and event ~= "CHAT_MSG_OFFICER" and event ~= "CHAT_MSG_WHISPER_INFORM"
+    if not (showDetails or showGuildIcon) then return end
     local guid = select(12, ...)
     if event == "CHAT_MSG_GUILD" or event == "CHAT_MSG_GUILD_DISCORD" then
         -- GetDecoratedSenderName forwards DiscordChatInfo in slot 15, after isMobile.
@@ -160,11 +223,18 @@ ChatFrameUtil.AddSenderNameFilter(function(event, decoratedName, ...)
     end
     if not ReadableString(guid) or not guid:match("^Player%-") then return end
     local now = GetTime()
-    local entry = SenderIdentity(guid, now)
-    local level = preferences.showLevel and SenderLevel(guid, entry, now)
+    local isMember, guildLevel
+    if preferences.showLevel or showGuildIcon then isMember, guildLevel = GuildMember(guid, now) end
+    local marker
+    if showGuildIcon and isMember then
+        local playerGUID = UnitGUID("player")
+        if ReadableString(playerGUID) and guid ~= playerGUID then marker = GuildBanner() end
+    end
+    local entry = showDetails and SenderIdentity(guid, now)
+    local level = preferences.showLevel and SenderLevel(guid, entry, now, guildLevel)
     local race = preferences.showRace and entry and entry.race
     local icon = preferences.showClassIcon and entry and entry.icon
-    if level or race or icon then
-        return (level and ("|cffb0b0b0" .. level .. "|r ") or "") .. (race and ("|cffb0b0b0" .. race .. "|r ") or "") .. (icon or "") .. decoratedName
+    if marker or level or race or icon then
+        return (marker or "") .. (level and ("|cffb0b0b0" .. level .. "|r ") or "") .. (race and ("|cffb0b0b0" .. race .. "|r ") or "") .. (icon or "") .. decoratedName
     end
 end)

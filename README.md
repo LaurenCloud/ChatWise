@@ -1,5 +1,7 @@
 ![ChatWise](artwork/ChatWise-banner.png)
 
+[Download ChatWise for WoW Forever](https://github.com/LaurenCloud/ChatWise/releases/latest) · [Release notes](CHANGELOG.md)
+
 ## Features for WoW Forever
 
 - **Character details for RP.** See a player’s race, level, and class icon beside their name when available.
@@ -13,11 +15,14 @@
 
   ![ChatWise emote menu showing the search box, categories, and a page of slash commands](artwork/ChatWise-emote-menu.png)
 
-- **Draft destinations.** Switch between Say, Party, Guild, Raid, General, and Reply while keeping your text, item links, and cursor in place.
+- **Guildmate banner.** Spot guildmates outside Guild chat by the small banner next to their name.
+- **Draft destinations.** Click a destination or press **Tab** to cycle through Say, Party, Guild, Raid, General, and Reply. Tab skips unavailable destinations and wraps to Say. It takes the place of autocomplete in the main chat box.
+- **Edit your message.** Click between letters or use **Left** and **Right** to move the blinking gold cursor. Drag to select text.
+- **Pause or discard.** Press **Escape** to keep a draft and **Enter** to resume with the same destination, item links, and cursor position. Click **×** to discard without sending. Drafts do not survive a UI reload or logout.
 - **Per-character settings.** Choose which sender details to show from the minimap button. Each character remembers its channel filters.
 
 ## Manual installation
 
-Download the [repository ZIP](https://github.com/LaurenCloud/ChatWise/archive/refs/heads/main.zip), open `ChatWise-main`, and copy the inner `ChatWise` folder into `World of Warcraft/_forever_/Interface/AddOns/`. Restart WoW.
+Download the ChatWise ZIP attached to the [latest release](https://github.com/LaurenCloud/ChatWise/releases/latest) and extract its `ChatWise` folder into `World of Warcraft/_forever_/Interface/AddOns/`. Restart WoW.
 
 To carry settings over from SleekChat, close WoW and back up your WTF folder. In each character’s SavedVariables folder, rename SleekChat.lua to ChatWise.lua and change the SleekChat prefix on the saved variable names inside to ChatWise. Remove the old SleekChat addon folder before starting WoW. You can check sender lookup counts with /chatwise lookups.

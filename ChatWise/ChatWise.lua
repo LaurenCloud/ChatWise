@@ -51,8 +51,38 @@ idleDestination:SetJustifyH("LEFT")
 idleDestination:SetWordWrap(false)
 idleDestination:SetAlpha(idleDestinationAlpha)
 
+local function GeneralChannelColor(generalNumber)
+    return (generalNumber and generalNumber > 0 and ChatTypeInfo["CHANNEL" .. generalNumber]) or ChatTypeInfo.CHANNEL
+end
+
+local function MatchChatColor(region, color)
+    region:SetTextColor(color.r, color.g, color.b)
+end
+
 local nativeLeftInset
+local usingSlashColor = false
+local bypassingChatFade = false
+
+local function KeepDraftVisible()
+    if not editBox:HasFocus() then
+        if bypassingChatFade then
+            editBox:SetIgnoreParentAlpha(false)
+            bypassingChatFade = false
+        end
+        return
+    end
+    -- A chat fade can finish after Blizzard has activated the editor.
+    if editBox:GetAlpha() < 1 then editBox:SetAlpha(1) end
+    if editBox:GetParent() ~= UIParent and editBox:GetEffectiveAlpha() < 0.5 and not editBox:IsIgnoringParentAlpha() then
+        editBox:SetIgnoreParentAlpha(true)
+        bypassingChatFade = true
+    end
+    local red, green, blue, alpha = editBox:GetTextColor()
+    if alpha < 1 then editBox:SetTextColor(red, green, blue, 1) end
+end
+
 local function UpdateDestinationPrefix()
+    KeepDraftVisible()
     local header = editBox.header
     local draft = editBox:GetText()
     local startsWithSlash = not issecretvalue(draft) and draft and draft:sub(1, 1) == "/"
@@ -69,12 +99,21 @@ local function UpdateDestinationPrefix()
             nativeLeftInset = nil
         end
     end
+    chatWise.RefreshCaret()
     if editBox.languageHeader then editBox.languageHeader:SetAlpha(startsWithSlash and 0 or 1) end
     if startsWithSlash then
+        MatchChatColor(editBox, GeneralChannelColor(C_ChatInfo.GetGeneralChannelLocalID()))
+        usingSlashColor = true
         header:SetAlpha(0)
         editBox.headerSuffix:SetAlpha(0)
         idleDestination:Hide()
         return
+    end
+    if usingSlashColor then
+        -- A skin may hide the header with its text alpha. Only copy its RGB.
+        local red, green, blue = header:GetTextColor()
+        editBox:SetTextColor(red, green, blue, 1)
+        usingSlashColor = false
     end
     local focused = editBox:HasFocus()
     local nativeHeaderVisible = editBox:IsShown() and header:IsShown()
@@ -107,49 +146,18 @@ end
 editBox:HookScript("OnTextChanged", UpdateDestinationPrefix)
 editBox:HookScript("OnShow", UpdateDestinationPrefix)
 editBox:HookScript("OnHide", UpdateDestinationPrefix)
-
-local releaseFocus = CreateFrame("Button", "ChatWiseReleaseFocus", editBox, "BackdropTemplate")
-releaseFocus:SetSize(24, 22)
-releaseFocus:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
-releaseFocus:SetBackdropColor(0.15, 0.12, 0.08, 0.95)
-releaseFocus:SetBackdropBorderColor(0.94, 0.77, 0.43, 0.8)
-releaseFocus:RegisterForClicks("LeftButtonDown")
-local cross = releaseFocus:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-cross:SetPoint("CENTER")
-cross:SetText("×")
-cross:SetTextColor(1, 0.92, 0.72)
-releaseFocus:SetScript("OnEnter", function() releaseFocus:SetBackdropColor(0.38, 0.27, 0.12, 1) end)
-releaseFocus:SetScript("OnLeave", function() releaseFocus:SetBackdropColor(0.15, 0.12, 0.08, 0.95) end)
-local function RememberDraftDestination()
-    local destination = editBox:GetChatType()
-    if not issecretvalue(destination) and destination then editBox:SetStickyType(destination) end
-end
-releaseFocus:SetScript("OnClick", function()
-    RememberDraftDestination()
-    editBox:ClearFocus()
+editBox:HookScript("OnSizeChanged", function(self, width)
+    -- Blizzard fits the label to half the editor only when it updates the header.
+    -- While typing a command, refresh the inset we will restore on leaving it.
+    if not self:HasFocus() or issecretvalue(width) or width <= 0 then return end
+    local left = nativeLeftInset or self:GetTextInsets()
+    if self.headerSuffix:IsShown() or left - editorLeftPadding > width / 2 then
+        self:UpdateHeader()
+    end
 end)
 
 local languageButton = _G[editBox:GetName() .. "Language"]
-local function UpdateFocusControl()
-    local focused = editBox:HasFocus()
-    local neighbor = languageButton:IsShown() and languageButton or editBox
-    -- The native right anchor is eight units beyond the scrollbar. The language
-    -- button, when present, overlaps the editor by eight units at its left edge.
-    local reservedWidth = 0
-    if focused then
-        reservedWidth = releaseFocus:GetWidth() + gap + padding
-        if languageButton:IsShown() then reservedWidth = reservedWidth + languageButton:GetWidth() - 8 end
-    end
-    editBox:SetPoint("RIGHT", chat.ScrollBar, "RIGHT", 8 - reservedWidth, 0)
-    releaseFocus:SetPoint("LEFT", neighbor, "RIGHT", gap, 0)
-    releaseFocus:SetShown(focused)
-    UpdateDestinationPrefix()
-end
-editBox:HookScript("OnEditFocusGained", UpdateFocusControl)
-editBox:HookScript("OnEditFocusLost", UpdateFocusControl)
-languageButton:HookScript("OnShow", UpdateFocusControl)
-languageButton:HookScript("OnHide", UpdateFocusControl)
-UpdateFocusControl()
+chatWise.InitializeDraftControls(languageButton, padding, gap, UpdateDestinationPrefix)
 
 local function Outline(name, owner, top, bottom)
     local outline = CreateFrame("Frame", name, owner, "BackdropTemplate")
@@ -159,7 +167,30 @@ local function Outline(name, owner, top, bottom)
     outline:SetBackdropBorderColor(0.88, 0.82, 0.71, 0.22)
     return outline
 end
-Outline("ChatWiseOutline", chat, incoming, outgoing)
+local chatOutline = Outline("ChatWiseOutline", chat, incoming, outgoing)
+
+-- Keep the toggle outside the grid so it never changes column widths or wrapping.
+local checksCollapsed = false
+local checksToggle = CreateFrame("Button", "ChatWiseChecksToggle", chat, "BackdropTemplate")
+checksToggle:SetSize(12, 12)
+checksToggle:SetFrameLevel(incoming:GetFrameLevel() + 2)
+checksToggle:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
+checksToggle:SetBackdropColor(0.06, 0.05, 0.04, 0.85)
+checksToggle:SetBackdropBorderColor(0.88, 0.82, 0.71, 0.45)
+checksToggle:SetAlpha(0.60)
+local checksSymbol = checksToggle:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+checksSymbol:SetPoint("CENTER")
+checksSymbol:SetTextColor(0.95, 0.9, 0.78)
+checksToggle:SetFontString(checksSymbol)
+checksToggle:SetText("−")
+checksToggle:SetScript("OnEnter", function(self) self:SetAlpha(1) end)
+checksToggle:SetScript("OnLeave", function(self) self:SetAlpha(0.60) end)
+checksToggle:SetScript("OnClick", function(self)
+    checksCollapsed = not checksCollapsed
+    incoming:SetShown(not checksCollapsed)
+    chatOutline:SetPoint("TOPLEFT", checksCollapsed and nativeBackground or incoming, "TOPLEFT", -1, 1)
+    self:SetText(checksCollapsed and "+" or "−")
+end)
 
 local combatLog = ChatFrame2
 local combatOutline = Outline("ChatWiseCombatOutline", combatLog, combatLog.Background, combatLog.Background)
@@ -256,10 +287,6 @@ local function RaidType()
     if IsInRaid(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
 end
 
-local function MatchChatColor(label, color)
-    label:SetTextColor(color.r, color.g, color.b)
-end
-
 local function PlaceCheck(check, column, cellWidth, top)
     check.label:SetWidth(math.max(1, cellWidth - channelLabelInset))
     local height = math.max(channelRowHeight, math.ceil(check.label:GetStringHeight()) + 4)
@@ -321,12 +348,14 @@ local function LayoutChecks(width)
     else
         raidCheck:Hide()
     end
+    local roomForToggle = false
     if openCombatLog:IsShown() then
         if column > 0 and rowCellWidth < openCombatLog.label:GetStringWidth() then
             top = top + lineHeight + channelRowGap
             column, rowCellWidth, lineHeight = 0, available, 0
         end
         local left = channelSidePadding + column * (rowCellWidth + columnGap)
+        roomForToggle = width - left - openCombatLog.label:GetStringWidth() >= checksToggle:GetWidth() + channelSidePadding
         lineHeight = math.max(lineHeight, channelRowHeight)
         openCombatLog:SetPoint("TOPLEFT", incoming, "TOPLEFT", left, -top)
         openCombatLog:SetSize(rowCellWidth, lineHeight)
@@ -334,6 +363,9 @@ local function LayoutChecks(width)
         top = top - channelRowGap
     end
     incoming:SetHeight(top + lineHeight + channelVerticalPadding)
+    -- If the last label could reach the corner, sit just beyond the border.
+    local rightOffset = roomForToggle and -1 or checksToggle:GetWidth() + 1
+    checksToggle:SetPoint("BOTTOMRIGHT", nativeBackground, "TOPRIGHT", rightOffset, 1)
 end
 
 local function PartyType()
@@ -343,7 +375,7 @@ end
 
 local function ReplyTarget()
     local target, chatType = ChatFrameUtil.GetLastTellTarget()
-    if not issecretvalue(target) and not issecretvalue(chatType) and target and (chatType == "WHISPER" or chatType == "BN_WHISPER") then
+    if not issecretvalue(target) and not issecretvalue(chatType) and target and target ~= "" and (chatType == "WHISPER" or chatType == "BN_WHISPER") then
         return target, chatType
     end
 end
@@ -366,17 +398,8 @@ local function SelectDestination(tab)
     elseif chatType == "GUILD" and not IsInGuild() then
         return
     end
-    -- Activation can reset the chat type on show. Set the destination afterwards.
-    -- Leave the native text buffer, including links and the cursor, in place.
-    ChatFrameUtil.ActivateChat(editBox)
-    if chatType == "CHANNEL" then
-        editBox:SetChannelTarget(target)
-    elseif target then
-        editBox:SetTellTarget(target)
-    end
-    editBox:SetChatType(chatType)
-    editBox:SetStickyType(chatType)
-    editBox:UpdateHeader()
+    chatWise.SelectDraftDestination(chatType, target)
+    return true
 end
 
 local function NewFooterButton(label, destination)
@@ -427,7 +450,7 @@ local general = NewFooterButton("General", "CHANNEL")
 local reply = NewFooterButton("Reply", "REPLY")
 local emotes = NewFooterButton("Emotes")
 emotes:SetScript("OnClick", function(self)
-    if editBox:HasFocus() then RememberDraftDestination() end
+    if editBox:HasFocus() then chatWise.RememberDraftDestination() end
     chatWise.ToggleEmoteMenu(self)
 end)
 
@@ -491,7 +514,9 @@ local function ExpandChat()
     expandButton:Hide()
     collapsedInput:Hide()
     chat:SetAlpha(expandedAlpha)
+    chat:ResetAllFadeTimes()
     editBox:SetIgnoreParentAlpha(editorIgnoredParentAlpha)
+    KeepDraftVisible()
     for frame, mouse in pairs(suspendedMouse) do
         frame:SetMouseClickEnabled(mouse[1])
         frame:SetMouseMotionEnabled(mouse[2])
@@ -499,22 +524,21 @@ local function ExpandChat()
     end
     wipe(suspendedMouse)
     languageButton:SetAlpha(languageAlpha)
-    incoming:Show()
+    incoming:SetShown(not checksCollapsed)
+    checksToggle:Show()
     outgoing:Show()
 end
 
 collapse:SetScript("OnClick", function()
     if collapsed then return end
     GameTooltip:Hide()
-    if editBox:HasFocus() then
-        RememberDraftDestination()
-        editBox:ClearFocus()
-    end
+    if editBox:HasFocus() then chatWise.PauseDraft() end
     ChatFrameUtil.SetLastActiveWindow(editBox)
     expandedAlpha, languageAlpha = chat:GetAlpha(), languageButton:GetAlpha()
     editorIgnoredParentAlpha = editBox:IsIgnoringParentAlpha()
     collapsed = true
     incoming:Hide()
+    checksToggle:Hide()
     outgoing:Hide()
     SuspendMouse(chat)
     for _, key in ipairs({"FontStringContainer", "ScrollBar", "ScrollToBottomButton", "ResizeButton", "buttonFrame", "clickAnywhereButton"}) do
@@ -533,22 +557,17 @@ collapsedInput:SetScript("OnClick", function()
     ExpandChat()
     ChatFrameUtil.ActivateChat(editBox)
 end)
-editBox:HookScript("OnMouseDown", function(_, button)
-    if collapsed and button == "LeftButton" then
-        ExpandChat()
-        ChatFrameUtil.ActivateChat(editBox)
-    end
-end)
 editBox:HookScript("OnEditFocusGained", function()
     -- OpenChat queues its initial text after focus is gained. Let its hook
     -- handle Enter first, then cover other native ways to focus the editor.
     if collapsed then C_Timer.After(0, function() if editBox:HasFocus() then ExpandChat() end end) end
 end)
 hooksecurefunc(ChatFrameUtil, "OpenChat", function(text)
-    if collapsed and editBox:HasFocus() then
-        if not issecretvalue(text) and text == "" then editBox.setText = 0 end
-        ExpandChat()
-    end
+    if not editBox:HasFocus() then return end
+    -- Enter queues a blank replacement for the next frame. Explicit commands
+    -- and other nonempty initial text still belong to the native editor.
+    if not issecretvalue(text) and text == "" and (collapsed or editBox:HasText()) then chatWise.CancelQueuedText() end
+    if collapsed then ExpandChat() end
 end)
 chat:HookScript("OnHide", function()
     if not chat:IsShown() then ExpandChat() end
@@ -575,6 +594,30 @@ local function ActiveDestination()
     end
 end
 
+-- Handle Tab before native completion can replace a draft or switch tell targets.
+-- Use the same order and availability checks as the visible footer, even when it wraps.
+local nativeTabPressed = editBox:GetScript("OnTabPressed")
+editBox:SetScript("OnTabPressed", function(self, ...)
+    if not self:HasFocus() or not outgoing:IsVisible() then
+        if nativeTabPressed then return nativeTabPressed(self, ...) end
+        return
+    end
+    AutoComplete_HideIfAttachedTo(self)
+    local destination = ActiveDestination()
+    local currentIndex = 0
+    for index, tab in ipairs(footerButtons) do
+        if tab.destination and tab.destination == destination then
+            currentIndex = index
+            break
+        end
+    end
+    for step = 1, #footerButtons do
+        local tab = footerButtons[(currentIndex + step - 1) % #footerButtons + 1]
+        -- Membership or the reply target can disappear before the queued layout refresh.
+        if tab.destination and tab:IsShown() and tab:IsEnabled() and SelectDestination(tab) then return end
+    end
+end)
+
 local function UpdateTabSelection()
     local destination = ActiveDestination()
     for _, tab in ipairs(footerButtons) do
@@ -596,9 +639,9 @@ local function LayoutTabs(width)
     MatchChatColor(say.label, ChatTypeInfo.SAY)
     MatchChatColor(guild.label, ChatTypeInfo.GUILD)
     MatchChatColor(reply.label, ChatTypeInfo[whisperType or "WHISPER"])
-    if general:IsShown() then
-        MatchChatColor(general.label, ChatTypeInfo["CHANNEL" .. generalNumber] or ChatTypeInfo.CHANNEL)
-    end
+    local generalColor = GeneralChannelColor(generalNumber)
+    if general:IsShown() then MatchChatColor(general.label, generalColor) end
+    if usingSlashColor then MatchChatColor(editBox, generalColor) end
     local left, top = padding, 0
     for _, tab in ipairs(footerButtons) do
         if tab:IsShown() then

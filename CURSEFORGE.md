@@ -24,7 +24,15 @@ ChatWise shows each player’s level, race, and class icon beside their name in 
 
 &nbsp;
 
-- **Draft destinations.** Switch between Say, Party, Guild, Raid, General, and Reply while keeping your text, item links, and cursor in place. The Raid button and checkbox appear when you join a raid.
+- **Draft destinations.** Click a destination or press **Tab** to cycle through Say, Party, Guild, Raid, General, and Reply. Tab skips unavailable destinations and wraps to Say. Your text, item links, and cursor stay in place.
+
+&nbsp;
+
+- **Edit your message.** Click between letters or press **Left** and **Right** to move the blinking gold cursor. Drag to select text.
+
+&nbsp;
+
+- **Pause or discard.** Press **Escape** to keep a draft and **Enter** to resume it. Click **×** to discard it without sending. Drafts do not survive a UI reload or logout.
 
 &nbsp;
 
