@@ -64,6 +64,69 @@ local function ModifyDisplay(action, ...)
     if not success then error(message) end
 end
 
+-- Keep formatted text and the fields needed for display and filtering. Native
+-- access IDs, event payloads and moderation callbacks belong to the old UI.
+local function ReadReloadLine(source, index)
+    local text, red, green, blue, chatTypeID, _, _, event, payload = source:GetMessageInfo(index)
+    if issecretvalue(text) or type(text) ~= "string" or issecretvalue(event) or issecretvalue(payload) then return end
+    if issecretvalue(red) or issecretvalue(green) or issecretvalue(blue) or issecretvalue(chatTypeID) then return end
+    local line = {
+        text = text,
+        red = type(red) == "number" and red or nil,
+        green = type(green) == "number" and green or nil,
+        blue = type(blue) == "number" and blue or nil,
+        chatTypeID = type(chatTypeID) == "number" and chatTypeID or nil,
+    }
+    if event == "CHAT_MSG_CHANNEL" and type(payload) == "table" then
+        if not canaccesstable(payload) then return end
+        local channelID = payload[7]
+        if issecretvalue(channelID) then return end
+        if type(channelID) == "number" then
+            line.event = event
+            line.channelID = channelID
+        end
+    elseif IsInstanceChat(event) then
+        line.event = event
+        line.instanceRaid = instanceRaidPayloads[payload]
+    elseif messageFilters[event] then
+        line.event = event
+    end
+    return line
+end
+
+function chatWise.SaveReloadHistory()
+    local source = filtering and history or chat
+    local lines = {}
+    for index = 1, source:GetNumMessages() do
+        local line = ReadReloadLine(source, index)
+        if line then lines[#lines + 1] = line end
+    end
+    ChatWiseReloadHistory = lines
+end
+
+function chatWise.RestoreReloadHistory(isReloadingUI)
+    local lines = ChatWiseReloadHistory
+    ChatWiseReloadHistory = nil
+    if not isReloadingUI or type(lines) ~= "table" then return end
+
+    -- Backfill the complete buffer once, newest first. Startup messages take
+    -- priority, including those already hidden by the character's checkboxes.
+    local destination = filtering and history or chat
+    local available = destination:GetMaxLines() - destination:GetNumMessages()
+    local oldestIndex = math.max(1, #lines - available + 1)
+    for index = #lines, oldestIndex, -1 do
+        local line = lines[index]
+        local payload
+        if line.channelID then payload = {[7] = line.channelID} end
+        if line.instanceRaid then
+            payload = {}
+            instanceRaidPayloads[payload] = true
+        end
+        destination:BackFillMessage(line.text, line.red, line.green, line.blue, line.chatTypeID, nil, nil, line.event, payload)
+    end
+    if filtering then ModifyDisplay(RestoreVisibleHistory) end
+end
+
 -- Native offsets count visible messages from newest to oldest. Resolve the
 -- position against the old filter before changing which messages count.
 local function GetReadingIndex()

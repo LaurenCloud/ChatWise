@@ -26,7 +26,11 @@ ChatWise shows each player’s level, race, and class icon beside their name in 
 
  
 
-• **Draft destinations.** Switch between Say, Party, Guild, Raid, General, and Reply while keeping your text, item links, and cursor in place. The Raid button and checkbox appear when you join a raid.
+• **Tabs below chat.** Choose which tabs appear for each character in ChatWise settings. LocalDefense, Trade, Trade (Services), and Trade (Local) start hidden. Hiding a tab leaves incoming messages and the checkboxes above chat alone.
+
+• **Chat history after a reload.** Use `/reload` and recent General messages return in order, including hidden channels. ChatWise saves this history locally per character on reload or logout. It can include whispers. A fresh login discards the saved history without displaying it.
+
+• **Message fading.** In **Settings → AddOns → ChatWise**, choose how long messages stay visible in General and how quickly they fade. Turn off **Fade chat messages** to keep them visible until they scroll away.
 
 • **Per-character filters.** Each character remembers which channels you’ve hidden.
 
@@ -38,7 +42,7 @@ ChatWise shows each player’s level, race, and class icon beside their name in 
 
 • **Arrow keys.** Press **Left (←)** or **Right (→)** to move the cursor without turning the camera. No Alt key required.
 
-• **Switch tabs.** Click a tab or press **Tab** to move to the next available destination on the right. In the main chat box, Tab replaces autocomplete and wraps to Say. If you’re solo, in a guild, and haven’t received a whisper, the cycle is **Say → Guild → General → Say**.
+• **Switch tabs.** Click a destination or press **Tab** to cycle through visible, available destinations. Your draft keeps its text, item links, and cursor position. After the last destination, Tab wraps to the first.
 
 • **Pause or discard.** Press **Escape** to keep a draft and **Enter** to resume it. Click **×** to discard it without sending. Drafts do not survive a UI reload or logout.
 

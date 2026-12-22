@@ -1,3 +1,21 @@
+# ChatWise 1.1.0
+
+## Keep recent chat through a reload
+
+- After `/reload`, the General window restores recent messages in order, including messages from hidden channels. Check a channel again to reveal its retained messages. New arrivals get priority when the window reaches WoW's line limit.
+- ChatWise saves this history locally per character on reload or logout. It can include whispers. A fresh login discards the saved history without displaying it. Unsent drafts still end on reload.
+
+## Choose your tabs
+
+- Open **Settings → AddOns → ChatWise → Tabs below chat** to choose which tabs appear for each character, including **Emotes**.
+- You can now enable **LocalDefense**, **Trade**, **Trade (Services)** and **Trade (Local)**. They start hidden and appear only when the channel is available.
+- Press **Tab** while typing to cycle through visible, available destinations. Hiding a tab leaves your current draft and incoming messages alone.
+
+## Control message fading
+
+- Under **Settings → AddOns → ChatWise**, turn off **Fade chat messages** to keep General messages visible until they scroll away.
+- With fading enabled, set the delay from 1 to 300 seconds and the fade duration from 1 to 30 seconds. Changes take effect immediately for this character. The Combat Log and chat background stay unchanged.
+
 # ChatWise 1.0.0
 
 ## Editing a draft

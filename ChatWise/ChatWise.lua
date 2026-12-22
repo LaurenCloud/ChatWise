@@ -51,8 +51,8 @@ idleDestination:SetJustifyH("LEFT")
 idleDestination:SetWordWrap(false)
 idleDestination:SetAlpha(idleDestinationAlpha)
 
-local function GeneralChannelColor(generalNumber)
-    return (generalNumber and generalNumber > 0 and ChatTypeInfo["CHANNEL" .. generalNumber]) or ChatTypeInfo.CHANNEL
+local function ChannelColor(number)
+    return (number and number > 0 and ChatTypeInfo["CHANNEL" .. number]) or ChatTypeInfo.CHANNEL
 end
 
 local function MatchChatColor(region, color)
@@ -102,7 +102,7 @@ local function UpdateDestinationPrefix()
     chatWise.RefreshCaret()
     if editBox.languageHeader then editBox.languageHeader:SetAlpha(startsWithSlash and 0 or 1) end
     if startsWithSlash then
-        MatchChatColor(editBox, GeneralChannelColor(C_ChatInfo.GetGeneralChannelLocalID()))
+        MatchChatColor(editBox, ChannelColor(C_ChatInfo.GetGeneralChannelLocalID()))
         usingSlashColor = true
         header:SetAlpha(0)
         editBox.headerSuffix:SetAlpha(0)
@@ -237,9 +237,9 @@ local function JoinedZoneChannels(...)
     for index = 1, select("#", ...), 3 do
         local number, name, disabled = select(index, ...)
         local info = C_ChatInfo.GetChannelInfoFromIdentifier(name)
-        if not disabled and info and info.channelType == Enum.PermanentChatChannelType.Zone then
+        if not disabled and number > 0 and info and info.channelType == Enum.PermanentChatChannelType.Zone and info.zoneChannelID then
             local _, displayName = GetChannelName(number)
-            channels[#channels + 1] = { name = name, label = displayName or info.name, zoneID = info.zoneChannelID }
+            channels[#channels + 1] = { name = name, label = displayName or info.name, zoneID = info.zoneChannelID, number = number }
         end
     end
     return channels
@@ -297,8 +297,7 @@ local function PlaceCheck(check, column, cellWidth, top)
     return height
 end
 
-local function LayoutChecks(width)
-    local channels = JoinedZoneChannels(GetChannelList())
+local function LayoutChecks(width, channels)
     local widest = 1
     for index, channel in ipairs(channels) do
         local check = checks[index] or NewCheck()
@@ -381,11 +380,17 @@ local function ReplyTarget()
 end
 
 local function SelectDestination(tab)
-    local chatType = tab.destination
+    local chatType = tab.chatType
     local target
     if chatType == "CHANNEL" then
-        target = C_ChatInfo.GetGeneralChannelLocalID()
-        if not target or target <= 0 then return end
+        -- Travel can reassign a channel number before the queued layout refresh.
+        for _, channel in ipairs(JoinedZoneChannels(GetChannelList())) do
+            if channel.zoneID == tab.zoneID then
+                target = channel.number
+                break
+            end
+        end
+        if not target then return end
     elseif chatType == "REPLY" then
         target, chatType = ReplyTarget()
         if not target then return end
@@ -402,14 +407,17 @@ local function SelectDestination(tab)
     return true
 end
 
-local function NewFooterButton(label, destination)
+local function NewFooterButton(label, chatType, zoneID, shownByDefault)
     local tab = CreateFrame("Button", nil, outgoing)
-    tab.destination = destination
+    tab.chatType = chatType
+    tab.zoneID = zoneID
+    tab.destination = zoneID or chatType
+    tab.shownByDefault = shownByDefault ~= false
     local text = tab:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     tab.label = text
     text:SetPoint("CENTER", tab, "CENTER", 0, 1)
     tab:SetFontString(text)
-    if destination == "PARTY" then
+    if chatType == "PARTY" then
         tab:SetNormalFontObject("GameFontHighlightSmall")
         tab:SetHighlightFontObject("GameFontNormalSmall")
         tab:SetDisabledFontObject("GameFontDisableSmall")
@@ -421,7 +429,7 @@ local function NewFooterButton(label, destination)
     tab:SetText(label)
     tab:SetSize(math.ceil(text:GetStringWidth()) + 18, rowHeight)
     footerButtons[#footerButtons + 1] = tab
-    if not destination then return tab end
+    if not chatType then return tab end
     tab.underline = tab:CreateTexture(nil, "ARTWORK")
     tab.underline:SetColorTexture(0.94, 0.77, 0.43, 0.86)
     tab.underline:SetHeight(1)
@@ -446,7 +454,15 @@ local say = NewFooterButton("Say", "SAY")
 local party = NewFooterButton("Party", "PARTY")
 local guild = NewFooterButton("Guild", "GUILD")
 local raid = NewFooterButton("Raid", "RAID")
-local general = NewFooterButton("General", "CHANNEL")
+-- Permanent zone channel IDs stay the same across cities and local slot changes.
+NewFooterButton("General", "CHANNEL", 1)
+NewFooterButton("OOC", "CHANNEL", 47)
+NewFooterButton("LookingForGroup", "CHANNEL", 26)
+NewFooterButton("WorldDefense", "CHANNEL", 23)
+NewFooterButton("LocalDefense", "CHANNEL", 22, false)
+NewFooterButton("Trade", "CHANNEL", 2, false)
+NewFooterButton("Trade (Services)", "CHANNEL", 42, false)
+NewFooterButton("Trade (Local)", "CHANNEL", 46, false)
 local reply = NewFooterButton("Reply", "REPLY")
 local emotes = NewFooterButton("Emotes")
 emotes:SetScript("OnClick", function(self)
@@ -580,7 +596,10 @@ local function ActiveDestination()
         local target = editBox:GetAttribute("channelTarget")
         if issecretvalue(target) or not target then return end
         local number = GetChannelName(target)
-        if not issecretvalue(number) and number and number > 0 and number == C_ChatInfo.GetGeneralChannelLocalID() then return "CHANNEL" end
+        if issecretvalue(number) or not number or number <= 0 then return end
+        for _, channel in ipairs(JoinedZoneChannels(GetChannelList())) do
+            if channel.number == number then return channel.zoneID end
+        end
     elseif chatType == "WHISPER" or chatType == "BN_WHISPER" then
         local recipient = editBox:GetTellTarget()
         local latest, latestType = ReplyTarget()
@@ -602,7 +621,6 @@ editBox:SetScript("OnTabPressed", function(self, ...)
         if nativeTabPressed then return nativeTabPressed(self, ...) end
         return
     end
-    AutoComplete_HideIfAttachedTo(self)
     local destination = ActiveDestination()
     local currentIndex = 0
     for index, tab in ipairs(footerButtons) do
@@ -614,36 +632,46 @@ editBox:SetScript("OnTabPressed", function(self, ...)
     for step = 1, #footerButtons do
         local tab = footerButtons[(currentIndex + step - 1) % #footerButtons + 1]
         -- Membership or the reply target can disappear before the queued layout refresh.
-        if tab.destination and tab:IsShown() and tab:IsEnabled() and SelectDestination(tab) then return end
+        if tab.destination and tab:IsShown() and tab:IsEnabled() then
+            AutoComplete_HideIfAttachedTo(self)
+            if SelectDestination(tab) then return end
+        end
     end
+    if nativeTabPressed then return nativeTabPressed(self, ...) end
 end)
 
 local function UpdateTabSelection()
     local destination = ActiveDestination()
     for _, tab in ipairs(footerButtons) do
-        if tab.underline then tab.underline:SetShown(tab.destination == destination) end
+        if tab.underline then tab.underline:SetShown(tab:IsShown() and tab.destination == destination) end
     end
 end
 
-local function LayoutTabs(width)
-    party:SetShown(PartyType() ~= nil)
+local function LayoutTabs(width, channels)
+    local channelNumbers = {}
+    for _, channel in ipairs(channels) do channelNumbers[channel.zoneID] = channel.number end
+    say:SetShown(say.setting:GetValue())
+    party:SetShown(party.setting:GetValue() and PartyType() ~= nil)
     local raidType = RaidType()
-    raid:SetShown(raidType ~= nil)
+    raid:SetShown(raid.setting:GetValue() and raidType ~= nil)
     if raidType then MatchChatColor(raid.label, ChatTypeInfo[raidType]) end
-    guild:SetShown(IsInGuild())
-    local generalNumber = C_ChatInfo.GetGeneralChannelLocalID()
-    general:SetShown(generalNumber ~= nil and generalNumber > 0)
+    guild:SetShown(guild.setting:GetValue() and IsInGuild())
+    reply:SetShown(reply.setting:GetValue())
+    emotes:SetShown(emotes.setting:GetValue())
     local recipient, whisperType = ReplyTarget()
     reply:SetEnabled(recipient ~= nil)
     reply.label:SetAlpha(recipient and 1 or 0.45)
     MatchChatColor(say.label, ChatTypeInfo.SAY)
     MatchChatColor(guild.label, ChatTypeInfo.GUILD)
     MatchChatColor(reply.label, ChatTypeInfo[whisperType or "WHISPER"])
-    local generalColor = GeneralChannelColor(generalNumber)
-    if general:IsShown() then MatchChatColor(general.label, generalColor) end
-    if usingSlashColor then MatchChatColor(editBox, generalColor) end
+    if usingSlashColor then MatchChatColor(editBox, ChannelColor(C_ChatInfo.GetGeneralChannelLocalID())) end
     local left, top = padding, 0
     for _, tab in ipairs(footerButtons) do
+        if tab.zoneID then
+            local number = channelNumbers[tab.zoneID]
+            tab:SetShown(tab.setting:GetValue() and number ~= nil)
+            if tab:IsShown() then MatchChatColor(tab.label, ChannelColor(number)) end
+        end
         if tab:IsShown() then
             local requiredWidth = tab:GetWidth()
             if tab == guild and raid:IsShown() then
@@ -670,8 +698,9 @@ end
 local function Refresh()
     refreshQueued = false
     local width = nativeBackground:GetWidth()
-    LayoutChecks(width)
-    LayoutTabs(width)
+    local channels = JoinedZoneChannels(GetChannelList())
+    LayoutChecks(width, channels)
+    LayoutTabs(width, channels)
 end
 
 local function QueueRefresh()
@@ -789,13 +818,78 @@ local function HideTabStrip()
     if UsesChatWiseTabs() then GENERAL_CHAT_DOCK.overflowButton:Hide() end
 end
 
+local function InitializeTabSettings(category, layout)
+    ChatWiseTabSettings = ChatWiseTabSettings or {}
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Tabs below chat"))
+    for _, tab in ipairs(footerButtons) do
+        if tab ~= collapse then
+            local key = tab.zoneID and "channel" .. tab.zoneID or tab.chatType or "EMOTES"
+            local label = "Show " .. tab:GetText() .. " tab"
+            local setting = Settings.RegisterAddOnSetting(category, "ChatWise_tab_" .. key, key, ChatWiseTabSettings, Settings.VarType.Boolean, label, tab.shownByDefault)
+            tab.setting = setting
+            setting:SetValueChangedCallback(QueueRefresh)
+            Settings.CreateCheckbox(category, setting, "Show this tab below the chat editor when available. This does not change incoming messages.")
+        end
+    end
+end
+
+local function InitializeFadeSettings(category)
+    ChatWiseFadeSettings = ChatWiseFadeSettings or {}
+    local enabled = Settings.RegisterAddOnSetting(category, "ChatWise_fadeMessages", "fadeMessages", ChatWiseFadeSettings, Settings.VarType.Boolean, "Fade chat messages", chat:GetFading())
+    local checkbox = Settings.CreateCheckbox(category, enabled, "Uncheck to keep messages visible in the General window until they scroll out of view.")
+    local function IsEnabled()
+        return enabled:GetValue()
+    end
+
+    local function AddSecondsSlider(key, label, tooltip, defaultSeconds, maximumSeconds)
+        local setting = Settings.RegisterAddOnSetting(category, "ChatWise_" .. key, key, ChatWiseFadeSettings, Settings.VarType.Number, label, defaultSeconds)
+        local options = Settings.CreateSliderOptions(1, maximumSeconds, 1)
+        options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(seconds) return ("%d s"):format(seconds) end)
+        local slider = Settings.CreateSlider(category, setting, options, tooltip)
+        slider:SetParentInitializer(checkbox, IsEnabled)
+        return setting
+    end
+
+    local delay = AddSecondsSlider("delaySeconds", "Delay before fading", "How long messages stay fully visible before fading begins.", chat:GetTimeVisible(), 300)
+    local duration = AddSecondsSlider("durationSeconds", "Fade duration", "How long messages take to fade from fully visible to invisible.", chat:GetFadeDuration(), 30)
+    local function ApplyFadeSettings()
+        chat:SetTimeVisible(delay:GetValue())
+        chat:SetFadeDuration(duration:GetValue())
+        chat:SetFading(IsEnabled())
+    end
+    local function RestartFading()
+        ApplyFadeSettings()
+        chat:ResetAllFadeTimes()
+    end
+    enabled:SetValueChangedCallback(RestartFading)
+    delay:SetValueChangedCallback(RestartFading)
+    duration:SetValueChangedCallback(RestartFading)
+    ApplyFadeSettings()
+
+    -- WoW turns fading back on when gamepad focus leaves chat.
+    if chat.UnfocusGamepad then
+        hooksecurefunc(chat, "UnfocusGamepad", function()
+            if not IsEnabled() then chat:SetFading(false) end
+        end)
+    end
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
-events:SetScript("OnEvent", function(self, event)
+events:SetScript("OnEvent", function(self, event, isInitialLogin, isReloadingUI)
+    if event == "PLAYER_LOGOUT" then
+        chatWise.SaveReloadHistory()
+        return
+    end
     if event == "PLAYER_LOGIN" then
-        local category = chatWise.InitializeSenderSettings()
+        local category, layout = Settings.RegisterVerticalLayoutCategory("ChatWise")
+        chatWise.InitializeSenderSettings(category)
+        InitializeFadeSettings(category)
+        InitializeTabSettings(category, layout)
+        Settings.RegisterAddOnCategory(category)
         chatWise.CreateMinimapButton(category)
         chatWise.InitializeHistory()
+        self:RegisterEvent("PLAYER_LOGOUT")
         MatchBackground(incoming, nativeBackground)
         MatchBackground(outgoing, nativeBackground)
         hooksecurefunc(editBox, "UpdateHeader", UpdateTabSelection)
@@ -811,6 +905,8 @@ events:SetScript("OnEvent", function(self, event)
             "UPDATE_CHAT_WINDOWS", "UPDATE_FLOATING_CHAT_WINDOWS", "UPDATE_CHAT_COLOR", "GROUP_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "UI_SCALE_CHANGED" }) do
             self:RegisterEvent(name)
         end
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        chatWise.RestoreReloadHistory(isReloadingUI)
     end
     QueueRefresh()
 end)

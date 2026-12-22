@@ -50,7 +50,7 @@ local function ShowIconSamples(classToken)
     if lastBanner then ChatFrame1:AddMessage("Last Party banner: " .. lastBanner) end
 end
 
-function chatWise.InitializeSenderSettings()
+function chatWise.InitializeSenderSettings(category)
     ChatWiseSenderSettings = ChatWiseSenderSettings or {}
     preferences = ChatWiseSenderSettings
     ChatWiseLookupCounts = ChatWiseLookupCounts or lookupCounts
@@ -73,7 +73,6 @@ function chatWise.InitializeSenderSettings()
             print("Use /chatwise click to check cursor placement, /chatwise editor to check draft visibility, /chatwise lookups for sender counts or /chatwise icons [hunter|mage] for local icon samples.")
         end
     end
-    local category = Settings.RegisterVerticalLayoutCategory("ChatWise")
     local function AddCheckbox(key, label, tooltip)
         local setting = Settings.RegisterAddOnSetting(category, "ChatWise_" .. key, key, preferences, Settings.VarType.Boolean, label, true)
         Settings.CreateCheckbox(category, setting, tooltip)
@@ -82,8 +81,6 @@ function chatWise.InitializeSenderSettings()
     AddCheckbox("showRace", "Show race", "Show the sender's race on new chat messages.")
     AddCheckbox("showClassIcon", "Show class icon", "Show the sender's class icon next to their name on new chat messages.")
     AddCheckbox("showGuildIcon", "Show guildmate icon", "Mark guildmates outside Guild and Officer chat with a banner in your Guild chat color.")
-    Settings.RegisterAddOnCategory(category)
-    return category
 end
 
 local maximumEntries, maximumBurst, lookupsPerSecond = 2048, 20, 10

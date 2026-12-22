@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: ChatWise
 ## Notes: Channel visibility, draft destinations and player identities for the native chat window.
-## Version: 1.0.0
-## SavedVariablesPerCharacter: ChatWiseHiddenChannels, ChatWiseSenderSettings, ChatWiseMinimapAngle, ChatWiseLookupCounts
+## Version: 1.1.0
+## SavedVariablesPerCharacter: ChatWiseHiddenChannels, ChatWiseTabSettings, ChatWiseSenderSettings, ChatWiseFadeSettings, ChatWiseMinimapAngle, ChatWiseLookupCounts, ChatWiseReloadHistory
 ## Author: Lauren
 ## Category: Chat
 ## IconTexture: Interface\AddOns\ChatWise\Icon.tga
