@@ -1,3 +1,14 @@
+# ChatWise 1.1.1
+
+## Battlegrounds
+
+- Fixed a problem that could flood chat with the same battleground roster summary every frame. ChatWise now skips Forever's automatic summary. You may see individual join and leave notices, including departures after the match ends.
+
+## Settings
+
+- ChatWise now waits for Forever to finish loading its settings before adding controls. Channel filters and chat history still work during startup and after `/reload`.
+- Fixed an issue with searching WoW settings. Both fade sliders still follow the **Fade chat messages** checkbox.
+
 # ChatWise 1.1.0
 
 ## Keep recent chat through a reload

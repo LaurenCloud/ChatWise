@@ -836,7 +836,7 @@ end
 local function InitializeFadeSettings(category)
     ChatWiseFadeSettings = ChatWiseFadeSettings or {}
     local enabled = Settings.RegisterAddOnSetting(category, "ChatWise_fadeMessages", "fadeMessages", ChatWiseFadeSettings, Settings.VarType.Boolean, "Fade chat messages", chat:GetFading())
-    local checkbox = Settings.CreateCheckbox(category, enabled, "Uncheck to keep messages visible in the General window until they scroll out of view.")
+    Settings.CreateCheckbox(category, enabled, "Uncheck to keep messages visible in the General window until they scroll out of view.")
     local function IsEnabled()
         return enabled:GetValue()
     end
@@ -846,7 +846,10 @@ local function InitializeFadeSettings(category)
         local options = Settings.CreateSliderOptions(1, maximumSeconds, 1)
         options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(seconds) return ("%d s"):format(seconds) end)
         local slider = Settings.CreateSlider(category, setting, options, tooltip)
-        slider:SetParentInitializer(checkbox, IsEnabled)
+        -- Settings search reads parentInitializer across categories. Keep the
+        -- dependency local to the slider and reevaluate it on checkbox changes.
+        slider:AddModifyPredicate(IsEnabled)
+        slider:AddEvaluateStateCVar(enabled:GetVariable())
         return setting
     end
 
@@ -882,14 +885,29 @@ events:SetScript("OnEvent", function(self, event, isInitialLogin, isReloadingUI)
         return
     end
     if event == "PLAYER_LOGIN" then
+        self:UnregisterEvent("PLAYER_LOGIN")
+        -- Forever 1.60 prints a battleground roster summary before clearing its
+        -- restricted player tables. After chat history changes, that clear can
+        -- fail every frame. Leave ordinary system lines and world cleanup intact.
+        if BattlegroundChatFilters and BattlegroundChatFilters.StartBGChatFilter then
+            BattlegroundChatFilters:UnregisterEvent("PLAYER_ENTERING_BATTLEGROUND")
+        end
+        chatWise.InitializeSender()
+        chatWise.InitializeHistory()
+        self:RegisterEvent("PLAYER_LOGOUT")
+        self:RegisterEvent("PLAYER_ENTERING_WORLD")
+        -- Keep receiving messages while Forever builds its native settings.
+        -- Register our controls only after that pass, including on /reload.
+        self:RegisterEvent("SETTINGS_LOADED")
+        return
+    elseif event == "SETTINGS_LOADED" then
+        self:UnregisterEvent("SETTINGS_LOADED")
         local category, layout = Settings.RegisterVerticalLayoutCategory("ChatWise")
-        chatWise.InitializeSenderSettings(category)
+        chatWise.RegisterSenderSettings(category)
         InitializeFadeSettings(category)
         InitializeTabSettings(category, layout)
         Settings.RegisterAddOnCategory(category)
         chatWise.CreateMinimapButton(category)
-        chatWise.InitializeHistory()
-        self:RegisterEvent("PLAYER_LOGOUT")
         MatchBackground(incoming, nativeBackground)
         MatchBackground(outgoing, nativeBackground)
         hooksecurefunc(editBox, "UpdateHeader", UpdateTabSelection)
@@ -901,12 +919,13 @@ events:SetScript("OnEvent", function(self, event, isInitialLogin, isReloadingUI)
         hooksecurefunc("FCFDock_ForceReanchoring", FitCombatLogToChat)
         chat:HookScript("OnSizeChanged", QueueRefresh)
         hooksecurefunc(ChatFrameUtil, "SetLastTellTarget", QueueRefresh)
-        for _, name in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "CHANNEL_UI_UPDATE", "CHAT_MSG_CHANNEL_NOTICE",
+        for _, name in ipairs({ "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "CHANNEL_UI_UPDATE", "CHAT_MSG_CHANNEL_NOTICE",
             "UPDATE_CHAT_WINDOWS", "UPDATE_FLOATING_CHAT_WINDOWS", "UPDATE_CHAT_COLOR", "GROUP_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "UI_SCALE_CHANGED" }) do
             self:RegisterEvent(name)
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
         chatWise.RestoreReloadHistory(isReloadingUI)
+        if not say.setting then return end
     end
     QueueRefresh()
 end)

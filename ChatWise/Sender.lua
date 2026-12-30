@@ -1,5 +1,6 @@
 local _, chatWise = ...
-local preferences = { showLevel = true, showRace = true, showClassIcon = true, showGuildIcon = true }
+local senderDefaults = { showLevel = true, showRace = true, showClassIcon = true, showGuildIcon = true }
+local preferences = senderDefaults
 local lookupCounts = { completed = 0, throttled = 0, scheduledRefreshes = 0, throttledRefreshes = 0 }
 
 local function GuildBanner()
@@ -50,8 +51,11 @@ local function ShowIconSamples(classToken)
     if lastBanner then ChatFrame1:AddMessage("Last Party banner: " .. lastBanner) end
 end
 
-function chatWise.InitializeSenderSettings(category)
+function chatWise.InitializeSender()
     ChatWiseSenderSettings = ChatWiseSenderSettings or {}
+    for key, defaultValue in pairs(senderDefaults) do
+        if ChatWiseSenderSettings[key] == nil then ChatWiseSenderSettings[key] = defaultValue end
+    end
     preferences = ChatWiseSenderSettings
     ChatWiseLookupCounts = ChatWiseLookupCounts or lookupCounts
     lookupCounts = ChatWiseLookupCounts
@@ -73,8 +77,11 @@ function chatWise.InitializeSenderSettings(category)
             print("Use /chatwise click to check cursor placement, /chatwise editor to check draft visibility, /chatwise lookups for sender counts or /chatwise icons [hunter|mage] for local icon samples.")
         end
     end
+end
+
+function chatWise.RegisterSenderSettings(category)
     local function AddCheckbox(key, label, tooltip)
-        local setting = Settings.RegisterAddOnSetting(category, "ChatWise_" .. key, key, preferences, Settings.VarType.Boolean, label, true)
+        local setting = Settings.RegisterAddOnSetting(category, "ChatWise_" .. key, key, preferences, Settings.VarType.Boolean, label, senderDefaults[key])
         Settings.CreateCheckbox(category, setting, tooltip)
     end
     AddCheckbox("showLevel", "Show player level", "Show the sender's level when available on new chat messages.")
